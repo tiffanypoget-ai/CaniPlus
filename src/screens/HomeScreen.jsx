@@ -78,7 +78,7 @@ export default function HomeScreen({ onNavigate }) {
         attendedSet = new Set((att ?? []).map(a => a.course_id));
       }
 
-      // Cours Privés confirmés avec chosen_slot dans la semaine courante
+      // Cours privés confirmés avec chosen_slot dans la semaine courante
       const confirmedPrivate = (privateRes.data ?? []).filter(r => {
         const d = r.chosen_slot?.date ?? '';
         return d >= monday && d <= sunday;
