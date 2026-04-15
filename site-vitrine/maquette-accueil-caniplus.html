@@ -23,7 +23,7 @@
 <meta property="og:url" content="https://caniplus.ch/" />
 <meta property="og:title" content="CaniPlus — Éducation canine bienveillante à Ballaigues (Vaud)" />
 <meta property="og:description" content="Cours privés, collectifs et théoriques d'éducation canine à Ballaigues. Une approche basée sur la confiance, la compréhension et le respect du rythme de chaque chien." />
-<meta property="og:image" content="https://caniplus.ch/wp-content/uploads/2025/09/cropped-caniplus-sans-fond.png" />
+<meta property="og:image" content="https://caniplus.ch/images/logo-caniplus.png" />
 <meta property="og:image:alt" content="Logo CaniPlus — éducation canine à Ballaigues" />
 <meta property="og:image:width" content="1200" />
 <meta property="og:image:height" content="630" />
@@ -32,11 +32,11 @@
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content="CaniPlus — Éducation canine à Ballaigues (Vaud)" />
 <meta name="twitter:description" content="Cours privés, collectifs et rééducation canine. Approche bienveillante, instructrices diplômées Union Canine Suisse." />
-<meta name="twitter:image" content="https://caniplus.ch/wp-content/uploads/2025/09/cropped-caniplus-sans-fond.png" />
+<meta name="twitter:image" content="https://caniplus.ch/images/logo-caniplus.png" />
 
 <!-- === FAVICON === -->
-<link rel="icon" type="image/png" href="logo-caniplus.png" />
-<link rel="apple-touch-icon" href="logo-caniplus.png" />
+<link rel="icon" type="image/png" href="images/logo-caniplus.png" />
+<link rel="apple-touch-icon" href="images/logo-caniplus.png" />
 <meta name="theme-color" content="#2babe1" />
 
 <!-- === STRUCTURED DATA - LocalBusiness === -->
@@ -48,8 +48,8 @@
   "name": "CaniPlus",
   "description": "Éducation canine bienveillante à Ballaigues : cours privés, collectifs, théoriques et rééducation. Approche basée sur la confiance et le respect du rythme de chaque chien.",
   "url": "https://caniplus.ch/",
-  "logo": "https://caniplus.ch/wp-content/uploads/2025/09/cropped-caniplus-sans-fond.png",
-  "image": "https://caniplus.ch/wp-content/uploads/2025/09/cropped-caniplus-sans-fond.png",
+  "logo": "https://caniplus.ch/images/logo-caniplus.png",
+  "image": "https://caniplus.ch/images/logo-caniplus.png",
   "priceRange": "CHF 60–150",
   "telephone": "+41 00 000 00 00",
   "email": "info@caniplus.ch",
@@ -230,7 +230,7 @@
   }
   .hero-visual .photo-placeholder {
     position: absolute; inset: 20px; border-radius: 50%;
-    background: #d8d8d8 url('photo-cours.png') center/cover;
+    background: #d8d8d8 url('images/photo-cours.png') center/cover;
     border: 8px solid white;
   }
   .trust-row {
@@ -375,8 +375,8 @@
     aspect-ratio: 4/3; background-size: cover; background-position: center top;
     position: relative;
   }
-  .team-photo.tiffany { background-image: url('photo-tiffany.jpg'); }
-  .team-photo.laetitia { background-image: url('photo-laetitia.jpg'); }
+  .team-photo.tiffany { background-image: url('images/photo-tiffany.jpg'); }
+  .team-photo.laetitia { background-image: url('images/photo-laetitia.jpg'); }
   .team-photo::after {
     content: ''; position: absolute; inset: 0;
     background: linear-gradient(to bottom, transparent 60%, rgba(0,0,0,0.35));
@@ -557,7 +557,7 @@
     .section-head h2 { font-size: 30px; }
     .section-head p { font-size: 16px; }
 
-    .pillars, .prestations-grid, .footer-grid { grid-template-columns: 1fr; gap: 20px; }
+    .pillars, .prestations-grid, .temoignages-grid, .footer-grid { grid-template-columns: 1fr; gap: 20px; }
     .shop-grid { grid-template-columns: repeat(2, 1fr); gap: 18px; }
     .pillar { padding: 32px 26px; }
     .prestation { padding: 32px 26px; }
@@ -622,6 +622,44 @@
     .footer-logo { font-size: 32px; }
   }
 
+  /* TÉMOIGNAGES */
+  .temoignages { background: var(--gray-bg); }
+  .temoignages-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 24px; }
+  .temoignage-card {
+    background: white; padding: 32px; border-radius: 18px;
+    box-shadow: 0 2px 16px rgba(0,0,0,0.04);
+    display: flex; flex-direction: column; transition: all .3s;
+  }
+  .temoignage-card:hover { transform: translateY(-4px); box-shadow: 0 12px 32px rgba(0,0,0,0.08); }
+  .temoignage-stars { color: #f5a623; font-size: 16px; letter-spacing: 2px; margin-bottom: 16px; }
+  .temoignage-texte {
+    color: var(--ink-soft); font-size: 15px; line-height: 1.7;
+    font-style: italic; flex: 1; margin-bottom: 20px;
+  }
+  .temoignage-nom {
+    font-weight: 700; font-size: 14px; color: var(--ink);
+    padding-top: 16px; border-top: 1px solid var(--border);
+  }
+
+  /* FAQ */
+  .faq-list { max-width: 760px; margin: 0 auto; }
+  .faq-item { border-bottom: 1px solid var(--border); }
+  .faq-question {
+    width: 100%; display: flex; align-items: center; justify-content: space-between;
+    gap: 16px; padding: 22px 0; background: none; border: none; cursor: pointer;
+    font-family: 'Inter', sans-serif; font-size: 16px; font-weight: 600;
+    color: var(--ink); text-align: left; transition: color .2s;
+  }
+  .faq-question:hover { color: var(--cyan-dark); }
+  .faq-chevron { flex-shrink: 0; transition: transform .3s; color: var(--cyan); }
+  .faq-item.open .faq-chevron { transform: rotate(180deg); }
+  .faq-answer {
+    max-height: 0; overflow: hidden;
+    transition: max-height .35s ease, padding .35s ease;
+  }
+  .faq-item.open .faq-answer { max-height: 300px; padding-bottom: 22px; }
+  .faq-answer p { color: var(--ink-soft); font-size: 15px; line-height: 1.7; }
+
   /* === SMALL PHONE (max 380px) === */
   @media (max-width: 380px) {
     .logo-img { height: 44px; }
@@ -637,7 +675,7 @@
 <header class="nav">
   <div class="nav-inner">
     <a href="#accueil" style="display:flex; align-items:center;">
-      <img src="logo-caniplus.png" alt="CaniPlus" class="logo-img"
+      <img src="images/logo-caniplus.png" alt="CaniPlus" class="logo-img"
            onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
       <span class="logo-fallback">Cani<span>Plus</span></span>
     </a>
@@ -956,6 +994,94 @@
   </div>
 </section>
 
+<!-- TÉMOIGNAGES -->
+<section class="temoignages" id="temoignages">
+  <div class="container">
+    <div class="section-head">
+      <span class="section-eyebrow">Témoignages</span>
+      <h2>Ce que nos membres disent de nous</h2>
+      <p>La meilleure preuve de notre approche, ce sont les résultats concrets de nos élèves à quatre pattes.</p>
+    </div>
+    <div class="temoignages-grid">
+      <div class="temoignage-card">
+        <div class="temoignage-stars">&#9733; &#9733; &#9733; &#9733; &#9733;</div>
+        <p class="temoignage-texte">Grâce à Tiffany, Luna a complètement changé de comportement en promenade. En quelques séances, elle ne tire plus et reste calme face aux autres chiens. Un vrai miracle !</p>
+        <div class="temoignage-nom">Sophie &amp; Luna</div>
+      </div>
+      <div class="temoignage-card">
+        <div class="temoignage-stars">&#9733; &#9733; &#9733; &#9733; &#9733;</div>
+        <p class="temoignage-texte">Les cours collectifs sont top ! Filou adore y aller et moi aussi. L'ambiance est bienveillante, on apprend à chaque séance et les progrès sont concrets.</p>
+        <div class="temoignage-nom">Marc &amp; Filou</div>
+      </div>
+      <div class="temoignage-card">
+        <div class="temoignage-stars">&#9733; &#9733; &#9733; &#9733; &#9733;</div>
+        <p class="temoignage-texte">Rex était réactif et anxieux, on ne pouvait plus aller nulle part. Après le bilan comportemental et le suivi personnalisé, c'est un autre chien. Merci CaniPlus !</p>
+        <div class="temoignage-nom">Nadia &amp; Rex</div>
+      </div>
+      <div class="temoignage-card">
+        <div class="temoignage-stars">&#9733; &#9733; &#9733; &#9733; &#9733;</div>
+        <p class="temoignage-texte">Mila est notre première chienne et on était un peu perdus. Les cours théoriques nous ont donné les bases pour bien l'éduquer dès le départ. Je recommande à 100%.</p>
+        <div class="temoignage-nom">Pierre &amp; Mila</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FAQ -->
+<section id="faq">
+  <div class="container">
+    <div class="section-head">
+      <span class="section-eyebrow">Questions fréquentes</span>
+      <h2>Tout ce que vous devez savoir</h2>
+      <p>Vous avez une question ? Voici les réponses aux demandes les plus courantes.</p>
+    </div>
+    <div class="faq-list">
+      <div class="faq-item">
+        <button class="faq-question" onclick="this.parentElement.classList.toggle('open')">
+          <span>À partir de quel âge puis-je inscrire mon chien ?</span>
+          <svg class="faq-chevron" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+        <div class="faq-answer"><p>Dès 3 mois pour les cours collectifs chiots. Les cours privés sont possibles à tout âge, y compris pour les chiens adultes qui ont besoin de rééducation.</p></div>
+      </div>
+      <div class="faq-item">
+        <button class="faq-question" onclick="this.parentElement.classList.toggle('open')">
+          <span>Où se déroulent les cours ?</span>
+          <svg class="faq-chevron" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+        <div class="faq-answer"><p>Les cours collectifs et théoriques ont lieu à Ballaigues (VD). Les cours privés peuvent se faire sur notre terrain, à votre domicile ou dans l'environnement qui pose problème à votre chien.</p></div>
+      </div>
+      <div class="faq-item">
+        <button class="faq-question" onclick="this.parentElement.classList.toggle('open')">
+          <span>Mon chien est réactif/agressif, est-ce que vous pouvez m'aider ?</span>
+          <svg class="faq-chevron" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+        <div class="faq-answer"><p>Absolument. C'est notre spécialité. Tiffany est diplômée en comportement et rééducation canine. Un bilan comportemental permet d'établir un plan adapté à votre situation.</p></div>
+      </div>
+      <div class="faq-item">
+        <button class="faq-question" onclick="this.parentElement.classList.toggle('open')">
+          <span>Comment fonctionne la cotisation annuelle ?</span>
+          <svg class="faq-chevron" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+        <div class="faq-answer"><p>La cotisation est de 150 CHF par an et par chien. Elle vous donne accès à un cours collectif par semaine, toute l'année.</p></div>
+      </div>
+      <div class="faq-item">
+        <button class="faq-question" onclick="this.parentElement.classList.toggle('open')">
+          <span>Faut-il que mon chien soit vacciné ?</span>
+          <svg class="faq-chevron" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+        <div class="faq-answer"><p>Oui, la vaccination à jour est recommandée pour la sécurité de tous les chiens du groupe. Nous vous demandons de fournir le carnet de vaccination lors de l'inscription.</p></div>
+      </div>
+      <div class="faq-item">
+        <button class="faq-question" onclick="this.parentElement.classList.toggle('open')">
+          <span>Comment réserver un cours privé ?</span>
+          <svg class="faq-chevron" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+        <div class="faq-answer"><p>Contactez-nous par email ou via l'espace membre de l'application. Nous conviendrons ensemble d'un créneau adapté à votre emploi du temps.</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
 <!-- APP CTA -->
 <section class="app-section">
   <div class="container app-grid">
@@ -1041,5 +1167,23 @@
   </div>
 </footer>
 
+<script>
+  // Scroll spy — highlight active nav link
+  const navLinks = document.querySelectorAll('nav a');
+  const sections = ['accueil','approche','prestations','boutique','apropos','evenements','temoignages','faq','contact'];
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        navLinks.forEach(a => a.classList.remove('active'));
+        const link = document.querySelector('nav a[href="#' + entry.target.id + '"]');
+        if (link) link.classList.add('active');
+      }
+    });
+  }, { rootMargin: '-40% 0px -55% 0px' });
+  sections.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) observer.observe(el);
+  });
+</script>
 </body>
 </html>
