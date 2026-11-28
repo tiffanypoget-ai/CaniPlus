@@ -8,12 +8,18 @@
 //   detail   : une demande + URL signée temporaire de l'attestation RC
 //   validate : crée le compte (lien d'invitation vers caniplus.ch/espace, où
 //              le membre choisit son mot de passe), crée les chiens, passe la
-//              demande en 'validee', e-mail de bienvenue au membre
+//              demande en 'validee', ajoute le membre au fichier des
+//              réinscriptions 2027 (qui donne le numéro de facture), envoie la
+//              facture PDF avec QR-facture, puis l'e-mail de bienvenue
 //   refuse   : passe en 'refusee' (motif facultatif), e-mail courtois au demandeur
 // -----------------------------------------------------------------------------
 
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { encode as base64 } from 'https://deno.land/std@0.177.0/encoding/base64.ts';
+import PDFDocument from 'npm:pdfkit@0.17.1';
+import { SwissQRBill } from 'npm:swissqrbill@4.2.0/pdf';
+import { facturePdf } from './facture.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -54,13 +60,18 @@ function cotisationCalc(nbChiens: number, d = new Date()): { annee: number; tota
   return { annee: 2027, total, detail, demi };
 }
 
-async function sendBrevoEmail(to: { email: string; name: string }, subject: string, html: string) {
+async function sendBrevoEmail(
+  to: { email: string; name: string },
+  subject: string,
+  html: string,
+  extra: { attachment?: { name: string; content: string }[]; bcc?: { email: string }[] } = {},
+) {
   const apiKey = Deno.env.get('BREVO_API_KEY') ?? '';
   if (!apiKey) return { ok: false, error: 'BREVO_API_KEY manquante' };
   const r = await fetch(`${BREVO_API_URL}/smtp/email`, {
     method: 'POST',
     headers: { 'api-key': apiKey, 'content-type': 'application/json', 'accept': 'application/json' },
-    body: JSON.stringify({ sender: SENDER, to: [to], subject, htmlContent: html }),
+    body: JSON.stringify({ sender: SENDER, to: [to], subject, htmlContent: html, ...extra }),
   });
   if (!r.ok) {
     let msg = `Brevo ${r.status}`;
@@ -90,21 +101,7 @@ function wrapEmail(inner: string) {
 </body></html>`;
 }
 
-function emailValidationHtml(prenom: string, chiens: string[], actionLink: string) {
-  const nbChiens = Math.max(chiens.length, 1);
-  const { annee, total, detail } = cotisationCalc(nbChiens);
-  const clubIban = Deno.env.get('CLUB_IBAN') ?? '';
-  const paiement = clubIban
-    ? `<p style="margin:0;font-size:14px;line-height:1.7;color:#176E94;">
-         <strong>Cotisation ${annee} : ${total} CHF</strong> (${detail})<br>
-         À verser sur le compte du club :<br>
-         IBAN ${clubIban}<br>
-         Mention : « Cotisation ${annee} + ton nom »
-       </p>`
-    : `<p style="margin:0;font-size:14px;line-height:1.7;color:#176E94;">
-         <strong>Cotisation ${annee} : ${total} CHF</strong> (${detail})<br>
-         Les informations de paiement te parviendront séparément.
-       </p>`;
+function emailValidationHtml(prenom: string, actionLink: string) {
   return wrapEmail(`
         <h2 style="margin:0 0 14px 0;font-family:Georgia,serif;font-size:22px;color:#1F1F20;">Ton adhésion CaniPlus est confirmée</h2>
         <p style="margin:0 0 14px 0;font-size:15px;line-height:1.6;color:#374151;">
@@ -121,9 +118,9 @@ function emailValidationHtml(prenom: string, chiens: string[], actionLink: strin
           Ce lien d'activation est personnel et valable quelques jours. S'il a expiré,
           va sur <a href="${ESPACE_URL}" style="color:#176E94;">caniplus.ch/espace</a> et utilise « Mot de passe oublié » avec cette adresse e-mail.
         </p>
-        <div style="background:#E8F6FC;border-radius:12px;padding:16px 20px;">
-          ${paiement}
-        </div>`);
+        <p style="margin:0;font-size:14px;line-height:1.6;color:#374151;">
+          Ta facture de cotisation t'arrive dans un mail séparé.
+        </p>`);
 }
 
 // ─── Fichier « Réinscriptions CaniPlus 2027 » (Google Sheets) ──────────────
@@ -168,6 +165,89 @@ async function ajouterAuFichier(adhesion: any, chiens: string[]) {
     console.error('[validate-adhesion] fichier :', (e as Error).message);
     return { ok: false, error: (e as Error).message };
   }
+}
+
+// ─── Facture PDF ───────────────────────────────────────────────────────────
+// Le numéro et l'échéance viennent du fichier des réinscriptions : c'est lui
+// qui fait foi. Sans numéro, aucune facture ne part (pas de risque de doublon) ;
+// Tiffany la fait à la main.
+function emailFactureHtml(echeance: string) {
+  return wrapEmail(`
+        <p style="margin:0 0 14px 0;font-size:15px;line-height:1.6;color:#374151;">Bonjour,</p>
+        <p style="margin:0 0 14px 0;font-size:15px;line-height:1.6;color:#374151;">
+          Tu trouveras ci-joint ta facture pour la cotisation 2027 du Club canin de Ballaigues, CaniPlus.
+        </p>
+        <p style="margin:0 0 14px 0;font-size:15px;line-height:1.6;color:#374151;">
+          Le plus simple pour payer est de scanner le code QR en bas de la facture avec ton app bancaire, d'ici au ${echeance}.
+        </p>
+        <p style="margin:0 0 18px 0;font-size:15px;line-height:1.6;color:#374151;">
+          Bienvenue au club, et à bientôt sur le terrain !
+        </p>
+        <p style="margin:0;font-size:15px;line-height:1.6;color:#374151;">
+          Tiffany Cotting<br>Club canin de Ballaigues, CaniPlus
+        </p>`);
+}
+
+function emailFacturePapierHtml(numero: string, nom: string, adresse: string, echeance: string) {
+  return wrapEmail(`
+        <p style="margin:0 0 14px 0;font-size:15px;line-height:1.6;color:#374151;">
+          ${nom} a demandé une facture papier. La facture ${numero} est en pièce jointe, à imprimer et poster.
+        </p>
+        <p style="margin:0 0 14px 0;font-size:15px;line-height:1.6;color:#374151;">
+          Adresse : ${adresse || 'non renseignée'}<br>Échéance : ${echeance}
+        </p>`);
+}
+
+async function logoClub(): Promise<Uint8Array | null> {
+  try {
+    const r = await fetch('https://caniplus.ch/images/logo-caniplus.png', { signal: AbortSignal.timeout(8000) });
+    return r.ok ? new Uint8Array(await r.arrayBuffer()) : null;
+  } catch (_e) { return null; }
+}
+
+async function envoyerFacture(adhesion: any, chiens: string[], sheet: any) {
+  if (!sheet?.ok || sheet.statut !== 'ajoute' || !sheet.facture || !sheet.echeance) {
+    return { envoyee: false, raison: sheet?.statut === 'doublon' ? 'doublon' : 'numero_introuvable' };
+  }
+  const numero = String(sheet.facture);
+  const nom = `${adhesion.prenom} ${adhesion.nom}`.trim();
+  const papier = adhesion.invoice_method === 'papier';
+  const adresse = [adhesion.adresse, adhesion.npa_localite].filter(Boolean).join(', ');
+  const { total, demi } = cotisationCalc(chiens.length);
+  let pdf: Uint8Array;
+  try {
+    pdf = await facturePdf({ PDFDocument, SwissQRBill }, {
+      numero, nom, adresse: papier ? adresse : null, chiens, demi,
+      montant: Number(sheet.montant ?? total), date: new Date(), echeance: String(sheet.echeance), logo: await logoClub(),
+    });
+  } catch (e) {
+    console.error('[validate-adhesion] PDF :', (e as Error).message);
+    return { envoyee: false, numero, raison: 'pdf', error: (e as Error).message };
+  }
+  const contenu = base64(pdf);
+  const nomFichier = `Facture ${numero} - ${nom}.pdf`;
+  const pj = { attachment: [{ name: nomFichier, content: contenu }] };
+  const mail = papier
+    ? await sendBrevoEmail({ email: SENDER.email, name: 'CaniPlus' }, `À imprimer et poster : facture ${numero}`,
+      emailFacturePapierHtml(numero, nom, adresse, String(sheet.echeance)), pj)
+    : await sendBrevoEmail({ email: adhesion.email, name: nom }, `CaniPlus, cotisation 2027 (facture ${numero})`,
+      emailFactureHtml(String(sheet.echeance)), { ...pj, bcc: [{ email: SENDER.email }] });
+
+  // Dépôt dans le dossier Drive des factures (non bloquant).
+  let drive: unknown = null;
+  try {
+    const r = await fetch(Deno.env.get('SHEETS_WEBHOOK_URL') ?? '', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: Deno.env.get('SHEETS_WEBHOOK_TOKEN') ?? '', action: 'pdf', facture: numero, nom, pdf: contenu }),
+      redirect: 'follow',
+      signal: AbortSignal.timeout(20000),
+    });
+    drive = await r.json().catch(() => ({ ok: false, error: `réponse illisible (${r.status})` }));
+  } catch (e) { drive = { ok: false, error: (e as Error).message }; }
+  if (!(drive as any)?.ok) console.error('[validate-adhesion] dépôt Drive :', JSON.stringify(drive));
+
+  return { envoyee: !!mail.ok, numero, echeance: sheet.echeance, destinataire: papier ? 'info' : 'membre', mail, drive };
 }
 
 function emailRefusHtml(prenom: string, motif: string | null) {
@@ -364,17 +444,21 @@ serve(async (req) => {
       .eq('id', adhesion_id);
     if (upErr) return fail(upErr.message, 500);
 
-    // 5. Fichier des réinscriptions 2027 (non bloquant)
-    const sheet = await ajouterAuFichier(adhesion, chiens.map((c: any) => c.nom).filter(Boolean));
+    // 5. Fichier des réinscriptions 2027 (non bloquant) : numéro et échéance
+    const nomsChiens = chiens.map((c: any) => c.nom).filter(Boolean);
+    const sheet = await ajouterAuFichier(adhesion, nomsChiens);
 
-    // 6. E-mail de bienvenue avec le lien d'activation
+    // 6. Facture PDF, seulement avec un numéro donné par le fichier
+    const facture = await envoyerFacture(adhesion, nomsChiens, sheet);
+
+    // 7. E-mail de bienvenue avec le lien d'activation
     const emailResult = await sendBrevoEmail(
       { email: adhesion.email, name: fullName },
       'Ton adhésion CaniPlus est confirmée',
-      emailValidationHtml(adhesion.prenom, chiens.map((c: any) => c.nom), actionLink),
+      emailValidationHtml(adhesion.prenom, actionLink),
     );
 
-    return ok({ success: true, user_id: userId, email: emailResult, sheet });
+    return ok({ success: true, user_id: userId, email: emailResult, sheet, facture });
   }
 
   // ---------------------------------------------------------------- REFUSE --

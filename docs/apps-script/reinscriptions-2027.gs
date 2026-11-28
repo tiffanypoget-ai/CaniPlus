@@ -24,6 +24,8 @@ const ONGLET_PAIEMENTS = 'Paiements 2027';
 const PREMIERE_LIGNE_MEMBRES = 14;
 const DERNIERE_LIGNE_MEMBRES = 86; // lignes 77 à 86 prêtes, formule en I
 const PREMIERE_LIGNE_FACTURES = 5;
+// Dossier Drive des factures 2027 (les 32 PDF du 23.11.2026).
+const DOSSIER_FACTURES = '1QhoWs5OiWqIHYzqrH-IWWJX2ylr_-nsn';
 
 function creerJeton() {
   const jeton = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
@@ -55,6 +57,9 @@ function doPost(e) {
     const d = JSON.parse(e.postData.contents);
     const attendu = PropertiesService.getScriptProperties().getProperty('TOKEN');
     if (!attendu || d.token !== attendu) return json({ ok: false, error: 'jeton' });
+
+    // Second appel de validate-adhesion : dépôt du PDF de la facture.
+    if (d.action === 'pdf') return json(deposerPdf(d));
 
     const ss = SpreadsheetApp.getActive();
     const reins = ss.getSheetByName(ONGLET_MEMBRES);
@@ -145,6 +150,18 @@ function doPost(e) {
   } finally {
     lock.releaseLock();
   }
+}
+
+// Range le PDF dans le dossier des factures, sous le même nom que les autres :
+// « Facture C2027-033 - Prénom Nom.pdf ». Ne remplace jamais un fichier
+// existant du même nom.
+function deposerPdf(d) {
+  if (!/^C2027-\d{3}$/.test(String(d.facture || '')) || !d.pdf) return { ok: false, error: 'pdf ou numéro manquant' };
+  const nom = 'Facture ' + d.facture + ' - ' + String(d.nom || '').replace(/[\\/:*?"<>|]/g, '') + '.pdf';
+  const dossier = DriveApp.getFolderById(DOSSIER_FACTURES);
+  if (dossier.getFilesByName(nom).hasNext()) return { ok: true, statut: 'deja_la', nom };
+  const fichier = dossier.createFile(Utilities.newBlob(Utilities.base64Decode(d.pdf), 'application/pdf', nom));
+  return { ok: true, statut: 'depose', nom, id: fichier.getId() };
 }
 
 function json(o) {

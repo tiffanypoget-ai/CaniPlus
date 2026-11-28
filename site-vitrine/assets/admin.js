@@ -691,7 +691,17 @@ function carteAdhesion(a) {
           : f.ok && f.statut === 'doublon'
             ? ' Déjà présente dans le fichier des réinscriptions 2027 : rien ajouté.'
             : ' Ajout au fichier des réinscriptions impossible, à faire à la main.';
-        message(`Adhésion de ${a.prenom} ${a.nom} validée, email envoyé.${fichier}`, f.ok ? 'ok' : 'erreur');
+        const fa = res.facture || {};
+        const factureTxt = fa.envoyee
+          ? (fa.destinataire === 'info'
+            ? ` Facture ${fa.numero} envoyée à info@caniplus.ch, à imprimer et poster.`
+            : ` Facture ${fa.numero} envoyée par mail (copie à info@caniplus.ch).`)
+          : fa.raison === 'doublon'
+            ? ' Aucune facture envoyée : ce membre est déjà dans le fichier.'
+            : fa.raison === 'numero_introuvable'
+              ? ' Facture non envoyée, numéro introuvable : à faire à la main.'
+              : ` Facture ${fa.numero || ''} non envoyée : à faire à la main.`;
+        message(`Adhésion de ${a.prenom} ${a.nom} validée, email envoyé.${fichier}${factureTxt}`, f.ok && fa.envoyee ? 'ok' : 'erreur');
         chargerAdhesions();
       } catch (e) { dire(e.message, false); v.disabled = false; }
     });
