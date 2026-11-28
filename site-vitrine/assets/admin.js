@@ -684,8 +684,14 @@ function carteAdhesion(a) {
       if (!window.confirm(`Valider l'adhésion de ${a.prenom} ${a.nom} ?\n\nSon compte est créé et un email de bienvenue part avec son lien d'activation.`)) return;
       v.disabled = true;
       try {
-        await appelerAdhesion('validate', { adhesion_id: a.id, valide_par: 'Tiffany' });
-        message(`Adhésion de ${a.prenom} ${a.nom} validée, email envoyé.`, 'ok');
+        const res = await appelerAdhesion('validate', { adhesion_id: a.id, valide_par: 'Tiffany' });
+        const f = res.sheet || {};
+        const fichier = f.ok && f.statut === 'ajoute'
+          ? ` Ajoutée au fichier des réinscriptions 2027 (facture ${f.facture}, ${chf(f.montant)}).`
+          : f.ok && f.statut === 'doublon'
+            ? ' Déjà présente dans le fichier des réinscriptions 2027 : rien ajouté.'
+            : ' Ajout au fichier des réinscriptions impossible, à faire à la main.';
+        message(`Adhésion de ${a.prenom} ${a.nom} validée, email envoyé.${fichier}`, f.ok ? 'ok' : 'erreur');
         chargerAdhesions();
       } catch (e) { dire(e.message, false); v.disabled = false; }
     });

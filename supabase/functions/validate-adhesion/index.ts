@@ -123,6 +123,49 @@ function emailValidationHtml(prenom: string, chiens: string[], actionLink: strin
         </div>`);
 }
 
+// ─── Fichier « Réinscriptions CaniPlus 2027 » (Google Sheets) ──────────────
+// Une adhésion validée y ajoute une ligne membre et une facture C2027-NNN,
+// via le script Apps Script du fichier (docs/apps-script/reinscriptions-2027.gs).
+// Non bloquant : si le fichier ne répond pas, la validation reste faite et
+// l'admin affiche « à faire à la main ». Le script refuse les doublons (email).
+async function ajouterAuFichier(adhesion: any, chiens: string[]) {
+  const url = Deno.env.get('SHEETS_WEBHOOK_URL') ?? '';
+  const token = Deno.env.get('SHEETS_WEBHOOK_TOKEN') ?? '';
+  if (!url || !token) return { ok: false, error: 'fichier non configuré' };
+  const adresse = [adhesion.adresse, adhesion.npa_localite].filter(Boolean).join(', ');
+  try {
+    // Apps Script répond par une redirection 302 : fetch la suit par défaut.
+    const r = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        token,
+        nom: adhesion.nom,
+        prenom: adhesion.prenom,
+        email: adhesion.email,
+        chiens,
+        envoi: adhesion.invoice_method === 'papier' ? 'papier' : 'mail',
+        adresse,
+        date: new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Zurich' }),
+      }),
+      redirect: 'follow',
+      signal: AbortSignal.timeout(20000),
+    });
+    const texte = await r.text();
+    let j: any = null;
+    try { j = JSON.parse(texte); } catch { /* page HTML d'erreur Google */ }
+    if (!j) {
+      console.error('[validate-adhesion] fichier : réponse illisible', r.status, texte.slice(0, 200));
+      return { ok: false, error: `réponse illisible (${r.status})` };
+    }
+    if (!j.ok) console.error('[validate-adhesion] fichier :', j.error);
+    return { ok: !!j.ok, statut: j.statut ?? null, facture: j.facture ?? null, montant: j.montant ?? null, error: j.error ?? null };
+  } catch (e) {
+    console.error('[validate-adhesion] fichier :', (e as Error).message);
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
 function emailRefusHtml(prenom: string, motif: string | null) {
   return wrapEmail(`
         <h2 style="margin:0 0 14px 0;font-family:Georgia,serif;font-size:22px;color:#1F1F20;">Ta demande d'adhésion CaniPlus</h2>
@@ -317,14 +360,17 @@ serve(async (req) => {
       .eq('id', adhesion_id);
     if (upErr) return fail(upErr.message, 500);
 
-    // 5. E-mail de bienvenue avec le lien d'activation
+    // 5. Fichier des réinscriptions 2027 (non bloquant)
+    const sheet = await ajouterAuFichier(adhesion, chiens.map((c: any) => c.nom).filter(Boolean));
+
+    // 6. E-mail de bienvenue avec le lien d'activation
     const emailResult = await sendBrevoEmail(
       { email: adhesion.email, name: fullName },
       'Ton adhésion CaniPlus est confirmée',
       emailValidationHtml(adhesion.prenom, chiens.map((c: any) => c.nom), actionLink),
     );
 
-    return ok({ success: true, user_id: userId, email: emailResult });
+    return ok({ success: true, user_id: userId, email: emailResult, sheet });
   }
 
   // ---------------------------------------------------------------- REFUSE --
