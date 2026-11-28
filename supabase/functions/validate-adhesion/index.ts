@@ -150,7 +150,6 @@ async function ajouterAuFichier(adhesion: any, chiens: string[]) {
         envoi: adhesion.invoice_method === 'papier' ? 'papier' : 'mail',
         adresse,
         montant: cotisationCalc(chiens.length).total,
-        demi_tarif: cotisationCalc(chiens.length).demi,
         date: new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Zurich' }),
       }),
       redirect: 'follow',
@@ -164,7 +163,7 @@ async function ajouterAuFichier(adhesion: any, chiens: string[]) {
       return { ok: false, error: `réponse illisible (${r.status})` };
     }
     if (!j.ok) console.error('[validate-adhesion] fichier :', j.error);
-    return { ok: !!j.ok, statut: j.statut ?? null, facture: j.facture ?? null, montant: j.montant ?? null, error: j.error ?? null };
+    return { ok: !!j.ok, statut: j.statut ?? null, facture: j.facture ?? null, montant: j.montant ?? null, echeance: j.echeance ?? null, error: j.error ?? null };
   } catch (e) {
     console.error('[validate-adhesion] fichier :', (e as Error).message);
     return { ok: false, error: (e as Error).message };

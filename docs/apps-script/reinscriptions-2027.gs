@@ -13,7 +13,8 @@
 //      autoriser. Le jeton s'affiche dans le journal d'exécution : le copier
 //      dans le secret Supabase SHEETS_WEBHOOK_TOKEN (jamais dans un chat).
 //   3. Lancer une fois elargirResume (totaux de Paiements jusqu'à la ligne 500).
-//   4. Déployer > Nouveau déploiement > Application web,
+//   4. Paramètres du projet (roue dentée) : fuseau horaire Europe/Zurich.
+//   5. Déployer > Nouveau déploiement > Application web,
 //      « Exécuter en tant que : Moi », « Accès : Tout le monde ».
 //      L'adresse obtenue va dans le secret SHEETS_WEBHOOK_URL.
 // -----------------------------------------------------------------------------
@@ -72,12 +73,16 @@ function doPost(e) {
     const nb = Math.max(chiens.length, 1);
     // Montant calculé par validate-adhesion (même chiffre que le mail de
     // bienvenue) ; barème plein 2027 s'il manque.
-    const montant = Number.isFinite(Number(d.montant)) && Number(d.montant) > 0
-      ? Number(d.montant)
-      : 200 + (nb >= 2 ? 150 : 0) + (nb >= 3 ? (nb - 2) * 100 : 0);
+    const bareme = 200 + (nb >= 2 ? 150 : 0) + (nb >= 3 ? (nb - 2) * 100 : 0);
+    const montant = Number.isFinite(Number(d.montant)) && Number(d.montant) > 0 ? Number(d.montant) : bareme;
     const papier = d.envoi === 'papier';
+    // Échéance : 30 jours après la date de facture (décision du 28.11.2026).
+    // Les factures des réinscrits gardent le 31.12.2026.
+    const tz = 'Europe/Zurich';
     const date = d.date ? new Date(d.date + 'T12:00:00') : new Date();
-    const dateTxt = Utilities.formatDate(date, 'Europe/Zurich', 'dd.MM.yyyy');
+    const echeance = new Date(date.getTime() + 30 * 24 * 3600 * 1000);
+    const dateTxt = Utilities.formatDate(date, tz, 'dd.MM.yyyy');
+    const echTxt = Utilities.formatDate(echeance, tz, 'dd.MM.yyyy');
     const listeChiens = chiens.join(', ');
 
     // Ligne membre : première ligne vide de A14:A86, sinon une ligne de plus.
@@ -97,8 +102,8 @@ function doPost(e) {
       reins.getRange(PREMIERE_LIGNE_MEMBRES + modele, 1, 1, 11)
         .copyTo(reins.getRange(ligne, 1, 1, 11), SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false);
     }
-    const remarque = 'Nouvelle adhésion via caniplus.ch/adhesion, validée le ' + dateTxt + '.'
-      + (d.demi_tarif ? ' Demi-tarif (adhésion dès le 30.06.2027) : facture de ' + montant + ' CHF, la colonne I affiche le plein tarif.' : '')
+    const remarque = 'Nouvelle adhésion via caniplus.ch/adhesion, validée le ' + dateTxt + '. Échéance ' + echTxt + '.'
+      + (montant !== bareme ? ' Montant facturé : ' + montant + ' CHF (la colonne I affiche le barème).' : '')
       + (papier ? ' Facture papier' + (d.adresse ? ' : ' + d.adresse : '') + '. Email : ' + d.email + '.' : '');
     reins.getRange(ligne, 1, 1, 8).setValues([[
       d.nom + ' ' + d.prenom, '', '', listeChiens, 'Oui', nb, listeChiens,
@@ -122,12 +127,19 @@ function doPost(e) {
       numero, d.prenom + ' ' + d.nom, listeChiens, montant, papier ? 'Poste' : 'Mail : ' + d.email,
     ]]);
     // Statut : la formule de la dernière facture qui en a une (C2027-013,
-    // annulée, porte du texte), recopiée en relatif sur la nouvelle ligne.
+    // annulée, porte du texte), recopiée en relatif sur la nouvelle ligne,
+    // avec l'échéance de cette facture à la place du 31.12.2026. Si la
+    // formule existante n'a pas de DATE(...), on pose la formule de base.
+    const dateEch = 'DATE(' + Utilities.formatDate(echeance, tz, 'yyyy,M,d') + ')';
     const statuts = paie.getRange(PREMIERE_LIGNE_FACTURES, 7, Math.max(lp - PREMIERE_LIGNE_FACTURES, 1), 1).getFormulasR1C1().flat();
     const formule = statuts.filter(Boolean).pop();
-    if (formule) paie.getRange(lp, 7).setFormulaR1C1(formule);
+    if (formule && /DATE\([^)]*\)/.test(formule)) {
+      paie.getRange(lp, 7).setFormulaR1C1(formule.replace(/DATE\([^)]*\)/, dateEch));
+    } else {
+      paie.getRange(lp, 7).setFormula('=IF(F' + lp + '<>"","Payé",IF(TODAY()>' + dateEch + ',"En retard","En attente"))');
+    }
 
-    return json({ ok: true, statut: 'ajoute', ligne, ligneFacture: lp, facture: numero, montant });
+    return json({ ok: true, statut: 'ajoute', ligne, ligneFacture: lp, facture: numero, montant, echeance: echTxt });
   } catch (err) {
     return json({ ok: false, error: String(err) });
   } finally {

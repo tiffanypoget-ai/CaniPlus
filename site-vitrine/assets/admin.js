@@ -687,7 +687,7 @@ function carteAdhesion(a) {
         const res = await appelerAdhesion('validate', { adhesion_id: a.id, valide_par: 'Tiffany' });
         const f = res.sheet || {};
         const fichier = f.ok && f.statut === 'ajoute'
-          ? ` Ajoutée au fichier des réinscriptions 2027 (facture ${f.facture}, ${chf(f.montant)}).`
+          ? ` Ajoutée au fichier des réinscriptions 2027 : facture ${f.facture}, ${chf(f.montant)}, échéance le ${f.echeance}.`
           : f.ok && f.statut === 'doublon'
             ? ' Déjà présente dans le fichier des réinscriptions 2027 : rien ajouté.'
             : ' Ajout au fichier des réinscriptions impossible, à faire à la main.';
