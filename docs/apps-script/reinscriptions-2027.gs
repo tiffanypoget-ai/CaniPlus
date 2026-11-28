@@ -70,7 +70,11 @@ function doPost(e) {
 
     const chiens = (d.chiens || []).map((c) => String(c).trim()).filter(Boolean);
     const nb = Math.max(chiens.length, 1);
-    const montant = 200 + (nb >= 2 ? 150 : 0) + (nb >= 3 ? (nb - 2) * 100 : 0);
+    // Montant calculé par validate-adhesion (même chiffre que le mail de
+    // bienvenue) ; barème plein 2027 s'il manque.
+    const montant = Number.isFinite(Number(d.montant)) && Number(d.montant) > 0
+      ? Number(d.montant)
+      : 200 + (nb >= 2 ? 150 : 0) + (nb >= 3 ? (nb - 2) * 100 : 0);
     const papier = d.envoi === 'papier';
     const date = d.date ? new Date(d.date + 'T12:00:00') : new Date();
     const dateTxt = Utilities.formatDate(date, 'Europe/Zurich', 'dd.MM.yyyy');
@@ -94,6 +98,7 @@ function doPost(e) {
         .copyTo(reins.getRange(ligne, 1, 1, 11), SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false);
     }
     const remarque = 'Nouvelle adhésion via caniplus.ch/adhesion, validée le ' + dateTxt + '.'
+      + (d.demi_tarif ? ' Demi-tarif (adhésion dès le 30.06.2027) : facture de ' + montant + ' CHF, la colonne I affiche le plein tarif.' : '')
       + (papier ? ' Facture papier' + (d.adresse ? ' : ' + d.adresse : '') + '. Email : ' + d.email + '.' : '');
     reins.getRange(ligne, 1, 1, 8).setValues([[
       d.nom + ' ' + d.prenom, '', '', listeChiens, 'Oui', nb, listeChiens,

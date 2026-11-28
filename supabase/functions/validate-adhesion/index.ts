@@ -35,20 +35,23 @@ function ok(payload: unknown, status = 200) {
 }
 function fail(message: string, status = 400) { return ok({ error: message }, status); }
 
-// Cotisation : 150 CHF/an/chien jusqu'au 29 juin 2026, puis 75 CHF/chien pour
-// les nouvelles inscriptions en cours d'année (dès le 30 juin 2026).
-// Barème 2027 (200/150/100 par foyer) : mention informative uniquement —
-// la bascule technique sera programmée le moment venu, sur décision de Tiffany.
-const COTISATION_BASCULE = new Date('2026-06-30T00:00:00+02:00');
+// Cotisation 2027, barème par foyer : 200 CHF le 1er chien, 150 le 2e, 100
+// dès le 3e. Décision de Tiffany (28.11.2026) :
+//   - une adhésion validée avant le 1er janvier 2027 paie 2027 en entier,
+//     le mois de décembre 2026 est offert ;
+//   - dès le 30 juin 2027, moitié prix (100 / 75 / 50), comme en 2026.
+// Le même montant part dans le mail de bienvenue et dans la facture du
+// fichier des réinscriptions (ajouterAuFichier), pour qu'ils ne divergent pas.
+const DEMI_TARIF_2027 = new Date('2027-06-30T00:00:00+02:00');
 
-function cotisationCalc(nbChiens: number, d = new Date()): { total: number; detail: string } {
+function cotisationCalc(nbChiens: number, d = new Date()): { annee: number; total: number; detail: string; demi: boolean } {
   const n = Math.max(nbChiens, 1);
-  const prix = d >= COTISATION_BASCULE ? 75 : 150;
-  const periode = d >= COTISATION_BASCULE ? ' · inscription en cours d\'année' : '';
-  return {
-    total: prix * n,
-    detail: n > 1 ? `${prix} CHF × ${n} chiens${periode}` : `${prix} CHF par chien inscrit${periode}`,
-  };
+  const demi = d >= DEMI_TARIF_2027;
+  const f = demi ? 0.5 : 1;
+  const total = (200 + (n >= 2 ? 150 : 0) + (n >= 3 ? (n - 2) * 100 : 0)) * f;
+  const bareme = demi ? '100 CHF le 1er chien, 75 le 2e, 50 dès le 3e' : '200 CHF le 1er chien, 150 le 2e, 100 dès le 3e';
+  const detail = `${n} chien${n > 1 ? 's' : ''} · ${bareme}${demi ? ' · demi-tarif, adhésion en cours d\'année' : ''}`;
+  return { annee: 2027, total, detail, demi };
 }
 
 async function sendBrevoEmail(to: { email: string; name: string }, subject: string, html: string) {
@@ -89,17 +92,17 @@ function wrapEmail(inner: string) {
 
 function emailValidationHtml(prenom: string, chiens: string[], actionLink: string) {
   const nbChiens = Math.max(chiens.length, 1);
-  const { total, detail } = cotisationCalc(nbChiens);
+  const { annee, total, detail } = cotisationCalc(nbChiens);
   const clubIban = Deno.env.get('CLUB_IBAN') ?? '';
   const paiement = clubIban
     ? `<p style="margin:0;font-size:14px;line-height:1.7;color:#176E94;">
-         <strong>Cotisation annuelle : ${total} CHF</strong> (${detail})<br>
+         <strong>Cotisation ${annee} : ${total} CHF</strong> (${detail})<br>
          À verser sur le compte du club :<br>
          IBAN ${clubIban}<br>
-         Mention : « Cotisation ${new Date().getFullYear()} + ton nom »
+         Mention : « Cotisation ${annee} + ton nom »
        </p>`
     : `<p style="margin:0;font-size:14px;line-height:1.7;color:#176E94;">
-         <strong>Cotisation annuelle : ${total} CHF</strong> (${detail})<br>
+         <strong>Cotisation ${annee} : ${total} CHF</strong> (${detail})<br>
          Les informations de paiement te parviendront séparément.
        </p>`;
   return wrapEmail(`
@@ -146,6 +149,8 @@ async function ajouterAuFichier(adhesion: any, chiens: string[]) {
         chiens,
         envoi: adhesion.invoice_method === 'papier' ? 'papier' : 'mail',
         adresse,
+        montant: cotisationCalc(chiens.length).total,
+        demi_tarif: cotisationCalc(chiens.length).demi,
         date: new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Zurich' }),
       }),
       redirect: 'follow',
