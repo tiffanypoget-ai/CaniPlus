@@ -131,12 +131,13 @@ export async function facturePdf(
   pdf.moveDown(1).text('Merci et à bientôt sur le terrain !');
   pdf.moveDown(1).text(CLUB.signature);
 
-  // Bulletin QR : même message que les factures du 23.11.2026, débiteur vide.
+  // Bulletin QR, débiteur vide comme sur les factures du 23.11.2026. Message
+  // avec le nom (choix de Tiffany du 28.11.2026), pour le relevé PostFinance.
   new deps.SwissQRBill({
     currency: 'CHF',
     amount: total,
     creditor: { account: CLUB.account, ...CLUB.creditor },
-    message: `Cotisation 2027 - Facture ${d.numero}`,
+    message: `Cotisation 2027, ${d.numero}, ${d.nom}`,
   }, { language: 'FR' }).attachTo(pdf);
 
   pdf.end();
