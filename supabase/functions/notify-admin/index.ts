@@ -35,6 +35,17 @@ const ADMIN_NAME = 'Tiffany Cotting';
 const SENDER_EMAIL = 'info@caniplus.ch';
 const SENDER_NAME = 'CaniPlus';
 
+// Depuis la fin de l'app (novembre 2026), l'admin est sur le site. Chaque
+// notification ouvre l'onglet qui la concerne (admin.js lit le #onglet).
+const ADMIN_URL = 'https://caniplus.ch/admin';
+const ONGLET_PAR_KIND: Record<string, string> = {
+  new_member: 'adhesions',
+  private_request: 'cours',
+  course_canceled: 'cours',
+  soiree_fiche_manquante: 'soirees',
+};
+const lienAdmin = (kind: string) => (ONGLET_PAR_KIND[kind] ? `${ADMIN_URL}#${ONGLET_PAR_KIND[kind]}` : ADMIN_URL);
+
 const VAPID_PUBLIC = 'BPzDogj1Yt0zU_REZk5GNHZdCPNSfjAVNRgD7B0Azdwt6pxwyM4oLSQmiv0SehIsrhGQkkD3sQTa31tT8tc25dc';
 
 function ok(payload: unknown, status = 200) {
@@ -84,7 +95,7 @@ async function sendPush(supabase: any, kind: string, title: string, body: string
       await webpush.sendNotification(s.subscription, JSON.stringify({
         title: `Admin · ${title}`,
         body: body ?? '',
-        url: '/admin',
+        url: lienAdmin(kind),
         kind,
         metadata,
       }), {
@@ -112,7 +123,7 @@ async function sendEmail(kind: string, title: string, body: string | null, metad
 <body style="margin:0;padding:0;background:#F8F5F0;font-family:Inter,Arial,sans-serif;">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#F8F5F0;">
   <tr><td align="center" style="padding:32px 16px;">
-    <table role="presentation" width="600" cellspacing="0" cellpadding="0" style="max-width:600px;background:#FFFFFF;border-radius:16px;overflow:hidden;">
+    <table role="presentation" width="600" cellspacing="0" cellpadding="0" style="width:100%;max-width:600px;background:#FFFFFF;border-radius:16px;overflow:hidden;">
       <tr><td style="padding:24px 32px;background:#1F1F20;">
         <p style="margin:0;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#2BABE1;font-weight:600;">CaniPlus &middot; Admin</p>
         <p style="margin:4px 0 0 0;font-size:13px;color:rgba(255,255,255,0.7);">${kind}</p>
@@ -122,7 +133,7 @@ async function sendEmail(kind: string, title: string, body: string | null, metad
         ${body ? `<p style="margin:0;font-size:15px;line-height:1.6;color:#374151;">${body}</p>` : ''}
         ${metaHtml}
         <div style="margin-top:24px;">
-          <a href="https://app.caniplus.ch/admin" style="display:inline-block;background:#2BABE1;color:#FFFFFF;padding:12px 22px;border-radius:10px;text-decoration:none;font-weight:600;font-size:14px;">Ouvrir le panel admin</a>
+          <a href="${lienAdmin(kind)}" style="display:inline-block;background:#2BABE1;color:#FFFFFF;padding:12px 22px;border-radius:10px;text-decoration:none;font-weight:600;font-size:14px;">Ouvrir l'admin</a>
         </div>
       </td></tr>
       <tr><td style="padding:18px 32px;background:#F8F5F0;font-size:12px;color:#6b7280;text-align:center;">

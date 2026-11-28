@@ -6,8 +6,9 @@
 // Actions :
 //   list     : toutes les demandes + chiens (tri date desc)
 //   detail   : une demande + URL signée temporaire de l'attestation RC
-//   validate : crée le compte app (lien d'invitation), crée les chiens,
-//              passe la demande en 'validee', e-mail de bienvenue au membre
+//   validate : crée le compte (lien d'invitation vers caniplus.ch/espace, où
+//              le membre choisit son mot de passe), crée les chiens, passe la
+//              demande en 'validee', e-mail de bienvenue au membre
 //   refuse   : passe en 'refusee' (motif facultatif), e-mail courtois au demandeur
 // -----------------------------------------------------------------------------
 
@@ -22,7 +23,9 @@ const corsHeaders = {
 const BUCKET = 'attestations-rc';
 const BREVO_API_URL = 'https://api.brevo.com/v3';
 const SENDER = { name: 'CaniPlus', email: 'info@caniplus.ch' };
-const APP_URL = 'https://app.caniplus.ch';
+// Depuis la fin de l'app (novembre 2026), le compte s'ouvre sur le site :
+// espace.js reconnaît type=invite et propose de choisir un mot de passe.
+const ESPACE_URL = 'https://caniplus.ch/espace';
 
 function ok(payload: unknown, status = 200) {
   return new Response(JSON.stringify(payload), {
@@ -70,7 +73,7 @@ function wrapEmail(inner: string) {
 <body style="margin:0;padding:0;background:#F8F5F0;font-family:Inter,Arial,sans-serif;">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#F8F5F0;">
   <tr><td align="center" style="padding:32px 16px;">
-    <table role="presentation" width="600" cellspacing="0" cellpadding="0" style="max-width:600px;background:#FFFFFF;border-radius:16px;overflow:hidden;">
+    <table role="presentation" width="600" cellspacing="0" cellpadding="0" style="width:100%;max-width:600px;background:#FFFFFF;border-radius:16px;overflow:hidden;">
       <tr><td style="padding:24px 32px;background:#1F1F20;">
         <p style="margin:0;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#2BABE1;font-weight:600;">CaniPlus &middot; Ballaigues</p>
       </td></tr>
@@ -88,9 +91,6 @@ function emailValidationHtml(prenom: string, chiens: string[], actionLink: strin
   const nbChiens = Math.max(chiens.length, 1);
   const { total, detail } = cotisationCalc(nbChiens);
   const clubIban = Deno.env.get('CLUB_IBAN') ?? '';
-  const profilTxt = chiens.length > 1
-    ? `les profils de ${chiens.join(', ')} sont déjà créés`
-    : `le profil de ${chiens[0] ?? 'ton chien'} est déjà créé`;
   const paiement = clubIban
     ? `<p style="margin:0;font-size:14px;line-height:1.7;color:#176E94;">
          <strong>Cotisation annuelle : ${total} CHF</strong> (${detail})<br>
@@ -103,17 +103,19 @@ function emailValidationHtml(prenom: string, chiens: string[], actionLink: strin
          Les informations de paiement te parviendront séparément.
        </p>`;
   return wrapEmail(`
-        <h2 style="margin:0 0 14px 0;font-family:Georgia,serif;font-size:22px;color:#1F1F20;">Ton adhésion CaniPlus est confirmée 🎉</h2>
+        <h2 style="margin:0 0 14px 0;font-family:Georgia,serif;font-size:22px;color:#1F1F20;">Ton adhésion CaniPlus est confirmée</h2>
         <p style="margin:0 0 14px 0;font-size:15px;line-height:1.6;color:#374151;">
-          Bienvenue au club, ${prenom} ! Ton espace personnel t'attend :
-          ${profilTxt}, avec les fiches d'exercices et le suivi sur 12 semaines.
+          Bienvenue au club, ${prenom} ! Ton compte CaniPlus est créé.
+          Clique sur le bouton pour choisir ton mot de passe : tu arrives ensuite
+          dans ton espace sur caniplus.ch, avec la bibliothèque des fiches
+          pratiques et des articles de fond.
         </p>
         <div style="margin:0 0 18px 0;">
           <a href="${actionLink}" style="display:inline-block;background:#176E94;color:#FFFFFF;padding:14px 26px;border-radius:10px;text-decoration:none;font-weight:600;font-size:15px;">Accéder à mon espace</a>
         </div>
         <p style="margin:0 0 18px 0;font-size:13px;line-height:1.6;color:#6b7280;">
           Ce lien d'activation est personnel et valable quelques jours. S'il a expiré,
-          va sur <a href="${APP_URL}" style="color:#176E94;">app.caniplus.ch</a> et utilise « Mot de passe oublié » avec cette adresse e-mail.
+          va sur <a href="${ESPACE_URL}" style="color:#176E94;">caniplus.ch/espace</a> et utilise « Mot de passe oublié » avec cette adresse e-mail.
         </p>
         <div style="background:#E8F6FC;border-radius:12px;padding:16px 20px;">
           ${paiement}
@@ -220,7 +222,7 @@ serve(async (req) => {
     const [npa, ...locParts] = String(adhesion.npa_localite ?? '').trim().split(/\s+/);
     const localite = locParts.join(' ');
 
-    // 1. Compte app : lien d'invitation (crée l'utilisateur si besoin).
+    // 1. Compte : lien d'invitation (crée l'utilisateur si besoin).
     //    Le trigger handle_new_user lit full_name + user_type dans les metadata.
     let userId: string | null = null;
     let actionLink: string | null = null;
@@ -229,7 +231,7 @@ serve(async (req) => {
       email: adhesion.email,
       options: {
         data: { full_name: fullName, user_type: 'member' },
-        redirectTo: APP_URL,
+        redirectTo: ESPACE_URL,
       },
     });
     if (inviteRes.error) {
@@ -237,7 +239,7 @@ serve(async (req) => {
       const magicRes = await supabase.auth.admin.generateLink({
         type: 'magiclink',
         email: adhesion.email,
-        options: { redirectTo: APP_URL },
+        options: { redirectTo: ESPACE_URL },
       });
       if (magicRes.error) {
         return fail(`Création du compte impossible : ${inviteRes.error.message}`, 500);
@@ -317,7 +319,7 @@ serve(async (req) => {
     // 5. E-mail de bienvenue avec le lien d'activation
     const emailResult = await sendBrevoEmail(
       { email: adhesion.email, name: fullName },
-      'Ton adhésion CaniPlus est confirmée 🎉',
+      'Ton adhésion CaniPlus est confirmée',
       emailValidationHtml(adhesion.prenom, chiens.map((c: any) => c.nom), actionLink),
     );
 
