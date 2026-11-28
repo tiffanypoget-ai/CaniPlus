@@ -107,8 +107,9 @@ function emailValidationHtml(prenom: string, chiens: string[], actionLink: strin
         <p style="margin:0 0 14px 0;font-size:15px;line-height:1.6;color:#374151;">
           Bienvenue au club, ${prenom} ! Ton compte CaniPlus est créé.
           Clique sur le bouton pour choisir ton mot de passe : tu arrives ensuite
-          dans ton espace sur caniplus.ch, avec la bibliothèque des fiches
-          pratiques et des articles de fond.
+          dans ton espace sur caniplus.ch, où tu trouves la bibliothèque des
+          fiches pratiques et des articles de fond, accessible avec
+          l'abonnement ou fiche par fiche.
         </p>
         <div style="margin:0 0 18px 0;">
           <a href="${actionLink}" style="display:inline-block;background:#176E94;color:#FFFFFF;padding:14px 26px;border-radius:10px;text-decoration:none;font-weight:600;font-size:15px;">Accéder à mon espace</a>
