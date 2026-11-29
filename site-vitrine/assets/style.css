@@ -792,6 +792,10 @@ article.content .rallye-aide { font-size: 15px; margin: 4px 0 14px; color: var(-
 .rallye-case > span { flex: 1; min-width: 0; }
 .rallye-case input { margin-top: 3px; }
 .rallye-case a { color: var(--bleu-texte); text-decoration: underline; text-underline-offset: 3px; }
+/* Case « bandeau Besoin d'espace » dans un bloc chien : séparée des champs
+   du dessus par un filet et de l'air, pour ne pas coller au champ Race. */
+.rallye-chien .rallye-bandeau { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border); line-height: 1.55; }
+.rallye-chien .rallye-bandeau .rallye-facultatif { display: block; margin-top: 4px; }
 
 .rallye-total {
   display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
