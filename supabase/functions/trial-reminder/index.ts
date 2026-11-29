@@ -103,7 +103,7 @@ serve(async (req) => {
           body: JSON.stringify({
             sender: { name: 'CaniPlus', email: 'info@caniplus.ch' },
             to: [{ email: profile.email }],
-            subject: `Ton mois offert se termine le ${chargeDate} — premium à 10 CHF/mois ensuite`,
+            subject: `Ton mois offert se termine le ${chargeDate}, ensuite le premium passe à 10 CHF par mois`,
             htmlContent: reminderHtml(firstName, chargeDate),
           }),
         });
