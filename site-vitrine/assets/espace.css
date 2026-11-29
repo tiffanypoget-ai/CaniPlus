@@ -220,3 +220,10 @@ button.espace-item:hover { box-shadow: var(--sh-float); transform: translateY(-2
   .espace-carte { padding: 22px 18px; }
   .espace-onglet { padding: 9px 12px; font-size: 14px; }
 }
+
+/* Mes achats */
+.espace-achats { margin-top: 18px; }
+.espace-achat { padding: 14px 0; border-top: 1px solid var(--border, #e6e9ec); }
+.espace-achat:first-child { border-top: 0; padding-top: 4px; }
+.espace-achat-titre { font-weight: 600; margin: 0 0 2px; }
+.espace-achat .espace-actions { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 10px; }

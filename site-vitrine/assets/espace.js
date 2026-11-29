@@ -169,6 +169,66 @@ function afficherCompte() {
   if (resilie) {
     $('aboFin').textContent = `Ton accès reste ouvert jusqu'au ${dateLongue(p.premium_until)}, puis l'abonnement s'arrête. Rien ne sera plus prélevé.`;
   }
+  chargerAchats();
+}
+
+// ── Mes achats ────────────────────────────────────────────────────────
+// Fiches à CHF 5, soirées et guide achetés avec ce compte ou avec la même
+// adresse email sans compte. La fonction mes-achats vérifie la connexion et
+// renvoie des liens de téléchargement valables 1 heure. La carte reste
+// cachée s'il n'y a aucun achat.
+let achatsCharges = null;
+async function chargerAchats() {
+  if (!etat.user || achatsCharges === etat.user.id) return;
+  achatsCharges = etat.user.id;
+  const liste = $('mesAchatsListe');
+  try {
+    const { data, error } = await sb.functions.invoke('mes-achats', { body: {} });
+    if (error || !data || data.error) throw new Error((data && data.error) || 'indisponible');
+    const achats = data.achats || [];
+    montrer('mesAchats', achats.length > 0);
+    liste.replaceChildren();
+    achats.forEach((a) => {
+      const ligne = document.createElement('div');
+      ligne.className = 'espace-achat';
+      const titre = document.createElement('p');
+      titre.className = 'espace-achat-titre';
+      const genre = a.categorie === 'fiche' ? 'Fiche pratique' : a.categorie === 'soiree' ? 'Soirée' : 'Guide';
+      titre.textContent = a.titre;
+      const detail = document.createElement('p');
+      detail.className = 'espace-aide';
+      detail.textContent = a.categorie === 'soiree' && a.date_soiree
+        ? `${genre} du ${dateLongue(a.date_soiree)}`
+        : `${genre}${a.date_achat ? `, achetée le ${dateLongue(a.date_achat)}` : ''}`;
+      ligne.append(titre, detail);
+      const actions = document.createElement('div');
+      actions.className = 'espace-actions';
+      if (a.pdf) {
+        const l = document.createElement('a');
+        l.className = 'btn btn-outline'; l.href = a.pdf; l.rel = 'noopener';
+        l.textContent = a.categorie === 'soiree' ? 'Fiche récap (PDF)' : 'Télécharger le PDF';
+        actions.append(l);
+      }
+      if (a.replay) {
+        const r = document.createElement('a');
+        r.className = 'btn btn-outline'; r.href = a.replay;
+        r.textContent = 'Revoir la soirée';
+        actions.append(r);
+      }
+      if (!a.pdf && !a.replay && a.categorie === 'soiree') {
+        const n = document.createElement('p');
+        n.className = 'espace-aide';
+        n.textContent = 'Le lien Zoom t\'a été envoyé par mail. La fiche récap et le replay arrivent ici après la soirée.';
+        actions.append(n);
+      }
+      ligne.append(actions);
+      liste.append(ligne);
+    });
+  } catch (_e) {
+    // Pas bloquant : la carte reste cachée.
+    achatsCharges = null;
+    montrer('mesAchats', false);
+  }
 }
 
 async function sAbonner() {
