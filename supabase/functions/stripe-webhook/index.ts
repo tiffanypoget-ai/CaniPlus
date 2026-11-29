@@ -395,7 +395,7 @@ serve(async (req) => {
             Tu veux aller plus loin avec ton chien ? Notre club <strong>CaniPlus</strong> propose des cours collectifs hebdomadaires à Ballaigues, des cours privés à domicile et des entretiens conseil par visio.
           </p>
           <p style="font-size:13px;line-height:1.6;color:#6b7280;margin:14px 0 0;">
-            <a href="https://caniplus.ch" style="color:#1e8db8;">caniplus.ch</a> · <a href="https://app.caniplus.ch" style="color:#1e8db8;">app.caniplus.ch</a>
+            <a href="https://caniplus.ch" style="color:#1e8db8;">caniplus.ch</a> · <a href="https://caniplus.ch/espace" style="color:#1e8db8;">Mon espace</a>
           </p>
         </td></tr>
         <tr><td style="padding:18px 32px;background:#F8F5F0;font-size:12px;color:#6b7280;text-align:center;">
