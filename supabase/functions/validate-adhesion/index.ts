@@ -19,7 +19,8 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { encode as base64 } from 'https://deno.land/std@0.177.0/encoding/base64.ts';
 import PDFDocument from 'npm:pdfkit@0.17.1';
 import { SwissQRBill } from 'npm:swissqrbill@4.2.0/pdf';
-import { facturePdf } from './facture.ts';
+import { facturePdf, lignesCotisation } from '../_shared/facture.ts';
+import { appelerScript, logoClub } from '../_shared/sheets.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -129,42 +130,18 @@ function emailValidationHtml(prenom: string, actionLink: string) {
 // Non bloquant : si le fichier ne répond pas, la validation reste faite et
 // l'admin affiche « à faire à la main ». Le script refuse les doublons (email).
 async function ajouterAuFichier(adhesion: any, chiens: string[]) {
-  const url = Deno.env.get('SHEETS_WEBHOOK_URL') ?? '';
-  const token = Deno.env.get('SHEETS_WEBHOOK_TOKEN') ?? '';
-  if (!url || !token) return { ok: false, error: 'fichier non configuré' };
-  const adresse = [adhesion.adresse, adhesion.npa_localite].filter(Boolean).join(', ');
-  try {
-    // Apps Script répond par une redirection 302 : fetch la suit par défaut.
-    const r = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        token,
-        nom: adhesion.nom,
-        prenom: adhesion.prenom,
-        email: adhesion.email,
-        chiens,
-        envoi: adhesion.invoice_method === 'papier' ? 'papier' : 'mail',
-        adresse,
-        montant: cotisationCalc(chiens.length).total,
-        date: new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Zurich' }),
-      }),
-      redirect: 'follow',
-      signal: AbortSignal.timeout(20000),
-    });
-    const texte = await r.text();
-    let j: any = null;
-    try { j = JSON.parse(texte); } catch { /* page HTML d'erreur Google */ }
-    if (!j) {
-      console.error('[validate-adhesion] fichier : réponse illisible', r.status, texte.slice(0, 200));
-      return { ok: false, error: `réponse illisible (${r.status})` };
-    }
-    if (!j.ok) console.error('[validate-adhesion] fichier :', j.error);
-    return { ok: !!j.ok, statut: j.statut ?? null, facture: j.facture ?? null, montant: j.montant ?? null, echeance: j.echeance ?? null, error: j.error ?? null };
-  } catch (e) {
-    console.error('[validate-adhesion] fichier :', (e as Error).message);
-    return { ok: false, error: (e as Error).message };
-  }
+  const j = await appelerScript(Deno.env.get('SHEETS_WEBHOOK_URL') ?? '', Deno.env.get('SHEETS_WEBHOOK_TOKEN') ?? '', {
+    nom: adhesion.nom,
+    prenom: adhesion.prenom,
+    email: adhesion.email,
+    chiens,
+    envoi: adhesion.invoice_method === 'papier' ? 'papier' : 'mail',
+    adresse: [adhesion.adresse, adhesion.npa_localite].filter(Boolean).join(', '),
+    montant: cotisationCalc(chiens.length).total,
+    date: new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Zurich' }),
+  });
+  if (!j.ok) console.error('[validate-adhesion] fichier :', j.error);
+  return { ok: !!j.ok, statut: j.statut ?? null, facture: j.facture ?? null, montant: j.montant ?? null, echeance: j.echeance ?? null, error: j.error ?? null };
 }
 
 // ─── Facture PDF ───────────────────────────────────────────────────────────
@@ -198,13 +175,6 @@ function emailFacturePapierHtml(numero: string, nom: string, adresse: string, ec
         </p>`);
 }
 
-async function logoClub(): Promise<Uint8Array | null> {
-  try {
-    const r = await fetch('https://caniplus.ch/images/logo-caniplus.png', { signal: AbortSignal.timeout(8000) });
-    return r.ok ? new Uint8Array(await r.arrayBuffer()) : null;
-  } catch (_e) { return null; }
-}
-
 async function envoyerFacture(adhesion: any, chiens: string[], sheet: any) {
   if (!sheet?.ok || sheet.statut !== 'ajoute' || !sheet.facture || !sheet.echeance) {
     return { envoyee: false, raison: sheet?.statut === 'doublon' ? 'doublon' : 'numero_introuvable' };
@@ -217,7 +187,10 @@ async function envoyerFacture(adhesion: any, chiens: string[], sheet: any) {
   let pdf: Uint8Array;
   try {
     pdf = await facturePdf({ PDFDocument, SwissQRBill }, {
-      numero, nom, adresse: papier ? adresse : null, chiens, demi,
+      numero, nom, adresse: papier ? adresse : null,
+      intitule: 'Cotisation annuelle 2027, cours collectifs',
+      lignes: lignesCotisation(chiens, demi),
+      message: `Cotisation 2027, ${numero}, ${nom}`,
       montant: Number(sheet.montant ?? total), date: new Date(), echeance: String(sheet.echeance), logo: await logoClub(),
     });
   } catch (e) {
@@ -234,18 +207,9 @@ async function envoyerFacture(adhesion: any, chiens: string[], sheet: any) {
       emailFactureHtml(String(sheet.echeance)), { ...pj, bcc: [{ email: SENDER.email }] });
 
   // Dépôt dans le dossier Drive des factures (non bloquant).
-  let drive: unknown = null;
-  try {
-    const r = await fetch(Deno.env.get('SHEETS_WEBHOOK_URL') ?? '', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ token: Deno.env.get('SHEETS_WEBHOOK_TOKEN') ?? '', action: 'pdf', facture: numero, nom, pdf: contenu }),
-      redirect: 'follow',
-      signal: AbortSignal.timeout(20000),
-    });
-    drive = await r.json().catch(() => ({ ok: false, error: `réponse illisible (${r.status})` }));
-  } catch (e) { drive = { ok: false, error: (e as Error).message }; }
-  if (!(drive as any)?.ok) console.error('[validate-adhesion] dépôt Drive :', JSON.stringify(drive));
+  const drive = await appelerScript(Deno.env.get('SHEETS_WEBHOOK_URL') ?? '', Deno.env.get('SHEETS_WEBHOOK_TOKEN') ?? '',
+    { action: 'pdf', facture: numero, nom, pdf: contenu });
+  if (!drive?.ok) console.error('[validate-adhesion] dépôt Drive :', JSON.stringify(drive));
 
   return { envoyee: !!mail.ok, numero, echeance: sheet.echeance, destinataire: papier ? 'info' : 'membre', mail, drive };
 }

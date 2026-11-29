@@ -50,7 +50,7 @@ serve(async (req) => {
     if (action === 'list') {
       const { data, error } = await supabase
         .from('rallye_inscriptions')
-        .select('id, numero, created_at, prenom, nom, email, telephone, npa, localite, parcours_prevu, nb_chiens, montant_chf, moyen_paiement, statut, reference_scor, paye_le, note_admin, consignes_version, rallye_chiens(nom, race, ruban)')
+        .select('id, numero, created_at, prenom, nom, email, telephone, npa, localite, parcours_prevu, nb_chiens, montant_chf, moyen_paiement, statut, reference_scor, facture_numero, echeance, paye_le, note_admin, consignes_version, rallye_chiens(nom, race, ruban)')
         .eq('edition', RALLYE_EDITION)
         .order('created_at', { ascending: false });
       if (error) throw error;

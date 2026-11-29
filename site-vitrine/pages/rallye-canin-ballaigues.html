@@ -7,9 +7,11 @@
 <!--
   ⚠️ PAGE HORS PÉRIMÈTRE DE L'AGENT ÉDITORIAL : NE PAS RÉGÉNÉRER AUTOMATIQUEMENT.
   Rallye canin de Ballaigues, organisé par l'association Club canin de
-  Ballaigues, CaniPlus. Tout l'argent des inscriptions va au club :
-  TWINT sur le compte Stripe CLUB, virement sur le compte PostFinance du club.
-  Inscription : edge function rallye-inscription (Supabase).
+  Ballaigues, CaniPlus. Tout l'argent des inscriptions va au club, sur son
+  compte PostFinance : facture QR envoyée par mail à l'inscription (depuis le
+  29.11.2026, plus de TWINT), espèces sur place le jour J.
+  Inscription : edge function rallye-inscription (Supabase), qui ajoute la
+  ligne au fichier « Inscriptions Rallye 2027 » et envoie la facture.
 
   Consignes de sécurité : si leur texte change, incrémenter CONSIGNES_VERSION
   dans supabase/functions/_shared/rallye.ts (2027-v1 → 2027-v2).
@@ -85,12 +87,12 @@
     {
       "@type": "Question",
       "name": "Comment je paie ?",
-      "acceptedAnswer": { "@type": "Answer", "text": "En ligne, avec TWINT ou par virement bancaire (QR-facture) jusqu'au 12 mars 2027. Dès le 13 mars, seul TWINT reste proposé en ligne. Sur place, le jour même, le paiement se fait en espèces uniquement." }
+      "acceptedAnswer": { "@type": "Answer", "text": "Après ton inscription en ligne, tu reçois ta facture par mail, à payer par QR-facture dans les 14 jours (au plus tard le 12 mars 2027). Sur place, le jour même, le paiement se fait en espèces uniquement." }
     },
     {
       "@type": "Question",
-      "name": "Je paie par virement, comment ça se passe ?",
-      "acceptedAnswer": { "@type": "Answer", "text": "Après ton inscription, ta QR-facture s'affiche à l'écran et arrive par email. Scanne-la avec ton app bancaire, ou recopie l'IBAN et la référence. Le paiement est à effectuer au plus tard le 12 mars 2027. Ton inscription est confirmée dès réception du paiement, et tu reçois alors un email de confirmation." }
+      "name": "Comment je paie la facture ?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Le plus simple : scanne le code QR en bas de la facture avec ton app bancaire. Ton inscription est enregistrée tout de suite, sans attendre le paiement. Les inscriptions en ligne ferment le 12 mars 2027 au soir ; ensuite, tu peux encore t'inscrire sur place le jour du rallye, paiement en espèces." }
     },
     {
       "@type": "Question",
@@ -281,7 +283,7 @@
         <li>Ramasse les crottes de ton chien, sur le site comme sur les parcours.</li>
         <li>Aux postes ludiques, ton chien participe s'il en a envie. On ne force jamais un chien.</li>
         <li>Un chien malade ou blessé reste à la maison.</li>
-        <li>Regarde la couleur du ruban sur la laisse des autres chiens. <strong><span class="ruban-pastille ruban-jaune" aria-hidden="true"></span>Ruban jaune</strong> : ce chien a besoin d'espace, garde tes distances et ne t'approche pas. <strong><span class="ruban-pastille ruban-bleu" aria-hidden="true"></span>Ruban bleu</strong> : ce chien est à l'aise avec les autres chiens. À l'accueil, on te remet le ruban qui correspond à ton chien, à attacher à sa laisse.</li>
+        <li>Un chien qui porte le <strong><span class="ruban-pastille ruban-jaune" aria-hidden="true"></span>bandeau jaune « Besoin d'espace »</strong> a besoin qu'on lui laisse de la place : garde tes distances et ne t'approche pas. Ton chien a besoin d'espace ? Un bandeau jaune « Besoin d'espace », à fixer au harnais ou à la laisse, t'attend à l'accueil. Il est proposé contre <span data-consigne>une consigne en espèces</span>, rendue quand tu le rapportes.</li>
         <li>Les femelles en chaleur sont acceptées, sous la responsabilité de leur propriétaire.</li>
         <li>Tu restes responsable de ton chien pendant toute la journée.</li>
       </ol>
@@ -339,7 +341,7 @@
 
       <fieldset>
         <legend>Tes chiens</legend>
-        <p class="rallye-aide">Le ruban sert à préparer l'accueil. Tu pourras encore le changer sur place.</p>
+        <p class="rallye-aide">Bandeau « Besoin d'espace » disponible à l'accueil, contre <span data-consigne>une consigne en espèces</span>.</p>
         <div id="rallye-chiens"></div>
         <button type="button" id="rallye-ajouter" class="rallye-btn-secondaire">+ Ajouter un chien</button>
         <p id="rallye-max" class="rallye-aide" hidden>6 chiens au maximum par inscription.</p>
@@ -371,22 +373,12 @@
           <span id="rallye-total-detail">1 chien × 20 CHF</span>
           <strong id="rallye-total-montant">20 CHF</strong>
         </div>
-        <div class="rallye-choix-paiement">
-          <label class="rallye-option">
-            <input type="radio" id="r-twint" name="moyen_paiement" value="twint" />
-            <span><strong>TWINT</strong><br /><small>Paiement immédiat, ton inscription est confirmée tout de suite.</small></span>
-          </label>
-          <label class="rallye-option" id="r-option-virement">
-            <input type="radio" id="r-virement" name="moyen_paiement" value="virement" />
-            <span><strong>Virement bancaire</strong><br /><small>Tu reçois une QR-facture. Paiement au plus tard le 12 mars 2027.</small></span>
-          </label>
-        </div>
-        <p id="r-virement-clos" class="rallye-aide" hidden>Depuis le 13 mars 2027, le paiement en ligne se fait uniquement avec TWINT.</p>
+        <p class="rallye-aide rallye-facture-info">Tu recevras ta facture par mail, à payer par QR-facture dans les 14 jours.</p>
       </fieldset>
 
       <p class="rallye-collecte">Le jour du rallye, une collecte de dons est organisée pour Les Gamelles du Cœur. Croquettes (max 2 kg), nourriture humide ou accessoires en bon état : chaque don compte, à déposer à leur stand.</p>
 
-      <button type="submit" id="rallye-envoyer" class="btn btn-primary rallye-envoyer">Payer avec TWINT</button>
+      <button type="submit" id="rallye-envoyer" class="btn btn-primary rallye-envoyer">M'inscrire</button>
       <p class="rallye-aide rallye-note">Les inscriptions sont encaissées par l'association Club canin de Ballaigues, CaniPlus.</p>
     </form>
 
@@ -396,11 +388,11 @@
     <div class="faq-block">
       <details>
         <summary>Comment je paie ?</summary>
-        <p>En ligne, avec TWINT ou par virement bancaire (QR-facture) jusqu'au 12 mars 2027. Dès le 13 mars, seul TWINT reste proposé en ligne. Sur place, le jour même, le paiement se fait en espèces uniquement.</p>
+        <p>Après ton inscription en ligne, tu reçois ta facture par mail, à payer par QR-facture dans les 14 jours (au plus tard le 12 mars 2027). Sur place, le jour même, le paiement se fait en espèces uniquement.</p>
       </details>
       <details>
-        <summary>Je paie par virement, comment ça se passe ?</summary>
-        <p>Après ton inscription, ta QR-facture s'affiche à l'écran et arrive par email. Scanne-la avec ton app bancaire, ou recopie l'IBAN et la référence. Le paiement est à effectuer au plus tard le 12 mars 2027. Ton inscription est confirmée dès réception du paiement, et tu reçois alors un email de confirmation.</p>
+        <summary>Comment je paie la facture ?</summary>
+        <p>Le plus simple : scanne le code QR en bas de la facture avec ton app bancaire. Ton inscription est enregistrée tout de suite, sans attendre le paiement. Les inscriptions en ligne ferment le 12 mars 2027 au soir ; ensuite, tu peux encore t'inscrire sur place le jour du rallye, paiement en espèces.</p>
       </details>
       <details>
         <summary>Qu'est-ce que je prends avec moi ?</summary>
@@ -513,17 +505,6 @@
         <input data-champ="race" type="text" maxlength="80" />
       </div>
     </div>
-    <fieldset class="rallye-ruban">
-      <legend class="rallye-ruban-titre">Ruban</legend>
-      <label class="rallye-option rallye-option-jaune">
-        <input type="radio" data-champ="ruban" value="jaune" />
-        <span><span class="ruban-pastille ruban-jaune" aria-hidden="true"></span><strong>Jaune</strong> : mon chien a besoin d'espace</span>
-      </label>
-      <label class="rallye-option rallye-option-bleu">
-        <input type="radio" data-champ="ruban" value="bleu" />
-        <span><span class="ruban-pastille ruban-bleu" aria-hidden="true"></span><strong>Bleu</strong> : mon chien est à l'aise avec les autres chiens</span>
-      </label>
-    </fieldset>
   </fieldset>
 </template>
 
@@ -626,6 +607,10 @@
     // Mêmes valeurs que dans supabase/functions/_shared/rallye.ts.
     var RALLYE_INSCRIPTIONS_OUVERTES = true;
     var DEBUT_INSCRIPTIONS = new Date('2027-01-05T00:00:00+01:00');
+    // Consigne du bandeau « Besoin d'espace » en CHF. null tant qu'elle n'est
+    // pas fixée : la page dit alors « une consigne en espèces ». Même
+    // constante dans supabase/functions/_shared/rallye.ts.
+    var CONSIGNE_BANDEAU_CHF = null;
 
     var SUPABASE_URL = 'https://oncbeqnznrqummxmqxbx.supabase.co';
     var SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9uY2JlcW56bnJxdW1teG1xeGJ4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU2NTY1NDAsImV4cCI6MjA5MTIzMjU0MH0.Z9A88Zv1vlmYAd18Ll2ofAZLrnqoqPkhNJ8pDzceKpk';
@@ -633,8 +618,8 @@
     var MAX_CHIENS = 6;
     // Instants absolus (heure suisse d'hiver, +01:00) : la comparaison ne
     // dépend pas du fuseau de l'appareil.
-    var FIN_VIREMENT = new Date('2027-03-13T00:00:00+01:00');
-    var FIN_INSCRIPTIONS = new Date('2027-03-21T15:00:00+01:00');
+    // Inscription en ligne jusqu'au 12 mars 2027 inclus (comme le serveur).
+    var FIN_INSCRIPTIONS = new Date('2027-03-13T00:00:00+01:00');
 
     var params = new URLSearchParams(window.location.search);
     // Aperçu du formulaire avant l'ouverture, pour relire la page. Il ne
@@ -656,48 +641,30 @@
     var msgMax = document.getElementById('rallye-max');
     var boiteErreurs = document.getElementById('rallye-erreurs');
     var btnEnvoyer = document.getElementById('rallye-envoyer');
-    var optionVirement = document.getElementById('r-option-virement');
-    var virementClos = document.getElementById('r-virement-clos');
-    var panneauVirement = document.getElementById('rallye-virement');
+    var panneauMerci = document.getElementById('rallye-virement');
     var compteur = 0;
+    // Code d'essai (?essai=…) : seulement pour tester avant l'ouverture, le
+    // serveur le refuse s'il ne correspond pas au secret RALLYE_ESSAI_CODE.
+    var codeEssai = params.get('essai') || '';
 
-    // ── Retour de Stripe ────────────────────────────────────────────────────
-    var etat = params.get('inscription');
-    if (etat === 'merci' || etat === 'annulee') {
-      var b = document.createElement('div');
-      if (etat === 'merci') {
-        b.className = 'buy-success-banner';
-        b.innerHTML = '<div class="buy-success-icon">✓</div><div><strong>Merci, ton inscription est confirmée !</strong> Un email de confirmation part à ton adresse, avec le récapitulatif et les consignes. Vérifie tes spams si tu ne le vois pas.</div>';
-      } else {
-        b.className = 'buy-success-banner rallye-banniere-alerte';
-        b.innerHTML = '<div class="buy-success-icon">!</div><div><strong>Paiement non abouti, ton inscription n\'est pas confirmée.</strong> Aucun montant n\'a été débité. Tu peux recommencer ci-dessous.</div>';
-      }
-      retour.appendChild(b);
-      setTimeout(function () {
-        document.getElementById('inscription').scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }, 200);
+    if (CONSIGNE_BANDEAU_CHF) {
+      document.querySelectorAll('[data-consigne]').forEach(function (el) {
+        el.textContent = 'une consigne de ' + CONSIGNE_BANDEAU_CHF + ' CHF en espèces';
+      });
     }
 
     var maintenant = new Date();
     if (maintenant >= FIN_INSCRIPTIONS) {
-      ferme.innerHTML = '<p><strong>Les inscriptions en ligne sont closes.</strong> Merci à toutes et à tous, et rendez-vous à la prochaine édition.</p>';
+      ferme.innerHTML = '<p><strong>Les inscriptions en ligne sont closes.</strong> Tu peux encore t\'inscrire sur place le jour du rallye, paiement en espèces.</p>';
       return;
     }
     if (!RALLYE_INSCRIPTIONS_OUVERTES && !apercu) {
       ferme.innerHTML = '<p><strong>Les inscriptions en ligne sont momentanément fermées.</strong></p><p>Tu peux t\'inscrire sur place le jour même, au stand d\'accueil, de 8h30 à 15h (paiement en espèces uniquement).</p>';
       return;
     }
-    if (maintenant < DEBUT_INSCRIPTIONS && !apercu) return;
+    if (maintenant < DEBUT_INSCRIPTIONS && !apercu && !codeEssai) return;
     ferme.hidden = true;
     form.hidden = false;
-
-    // ── Virement jusqu'au 12 mars 2027 inclus ──────────────────────────────
-    var virementOuvert = maintenant < FIN_VIREMENT;
-    if (!virementOuvert) {
-      optionVirement.remove();
-      virementClos.hidden = false;
-      form.querySelector('input[name="moyen_paiement"][value="twint"]').checked = true;
-    }
 
     // ── Blocs chiens ────────────────────────────────────────────────────────
     function blocs() { return liste.querySelectorAll('.rallye-chien'); }
@@ -723,13 +690,8 @@
       bloc.dataset.uid = uid;
       bloc.querySelectorAll('[data-champ]').forEach(function (el) {
         var champ = el.getAttribute('data-champ');
-        if (champ === 'ruban') {
-          el.name = uid + '-ruban';
-          el.id = uid + '-ruban-' + el.value;
-        } else {
-          el.id = uid + '-' + champ;
-          el.name = uid + '-' + champ;
-        }
+        el.id = uid + '-' + champ;
+        el.name = uid + '-' + champ;
       });
       bloc.querySelectorAll('label[data-for]').forEach(function (l) {
         l.setAttribute('for', uid + '-' + l.getAttribute('data-for'));
@@ -757,20 +719,11 @@
       document.getElementById('rallye-total-detail').textContent = n + (n > 1 ? ' chiens' : ' chien') + ' × ' + PRIX + ' CHF';
       document.getElementById('rallye-total-montant').textContent = (n * PRIX) + ' CHF';
     }
-    function moyen() {
-      var r = form.querySelector('input[name="moyen_paiement"]:checked');
-      return r ? r.value : null;
-    }
-    function majBouton() {
-      btnEnvoyer.textContent = moyen() === 'virement' ? 'Recevoir ma QR-facture' : 'Payer avec TWINT';
-    }
     form.addEventListener('change', function (e) {
-      if (e.target.name === 'moyen_paiement') majBouton();
       // Une erreur corrigée disparaît dès que le champ change.
-      var champ = e.target.closest('.rallye-champ, .rallye-ruban, .rallye-case, .rallye-choix-paiement');
+      var champ = e.target.closest('.rallye-champ, .rallye-case');
       if (champ && champ.classList.contains('a-erreur')) effacerErreur(champ);
     });
-    majBouton();
 
     // ── Validation ──────────────────────────────────────────────────────────
     function effacerErreur(conteneur) {
@@ -815,21 +768,11 @@
       blocs().forEach(function (bloc, i) {
         var nom = bloc.querySelector('[data-champ="nom"]');
         if (!nom.value.trim()) marquer(nom.closest('.rallye-champ'), nom, 'Indique le nom du chien ' + (i + 1) + '.', e);
-        var coche = bloc.querySelector('[data-champ="ruban"]:checked');
-        if (!coche) {
-          var premier = bloc.querySelector('[data-champ="ruban"]');
-          marquer(bloc.querySelector('.rallye-ruban'), premier, 'Choisis le ruban du chien ' + (i + 1) + '.', e);
-        }
       });
 
       form.querySelectorAll('#r-acceptations input[type="checkbox"]').forEach(function (c) {
         if (!c.checked) marquer(c.closest('.rallye-case'), c, c.getAttribute('data-erreur'), e);
       });
-
-      if (!moyen()) {
-        var r = form.querySelector('input[name="moyen_paiement"]');
-        marquer(form.querySelector('.rallye-choix-paiement'), r, 'Choisis un moyen de paiement.', e);
-      }
       return e;
     }
 
@@ -881,21 +824,19 @@
         site_web: form.elements.site_web.value,
         parcours_prevu: parcours ? parcours.value : null,
         chiens: Array.prototype.map.call(blocs(), function (bloc) {
-          var r = bloc.querySelector('[data-champ="ruban"]:checked');
           return {
             nom: bloc.querySelector('[data-champ="nom"]').value.trim(),
             race: bloc.querySelector('[data-champ="race"]').value.trim(),
-            ruban: r ? r.value : null,
           };
         }),
         acceptations: acc,
-        moyen_paiement: moyen(),
       };
+      if (codeEssai) payload.essai = codeEssai;
 
       envoiEnCours = true;
       var libelle = btnEnvoyer.textContent;
       btnEnvoyer.disabled = true;
-      btnEnvoyer.textContent = payload.moyen_paiement === 'twint' ? 'Redirection vers TWINT…' : 'Préparation de ta QR-facture…';
+      btnEnvoyer.textContent = 'Inscription en cours…';
 
       function finir() {
         envoiEnCours = false;
@@ -914,8 +855,7 @@
       })
         .then(function (r) { return r.json(); })
         .then(function (j) {
-          if (j && j.url) { window.location.href = j.url; return; }
-          if (j && j.virement) { afficherVirement(j.virement); return; }
+          if (j && j.ok) { afficherMerci(j); return; }
           erreurServeur((j && j.error) || 'L\'inscription n\'a pas pu être enregistrée. Réessaie dans quelques instants.');
           finir();
         })
@@ -925,52 +865,25 @@
         });
     });
 
-    // ── Confirmation virement ───────────────────────────────────────────────
-    function ligne(dl, terme, valeur) {
-      var d = document.createElement('div');
-      var dt = document.createElement('dt'); dt.textContent = terme;
-      var dd = document.createElement('dd'); dd.textContent = valeur;
-      d.appendChild(dt); d.appendChild(dd); dl.appendChild(d);
-    }
-    function afficherVirement(v) {
+    // ── Confirmation ────────────────────────────────────────────────────────
+    function afficherMerci(j) {
       form.hidden = true;
-      panneauVirement.innerHTML = '';
-
+      panneauMerci.innerHTML = '';
       var t = document.createElement('p');
       t.className = 'rallye-virement-titre';
-      t.textContent = 'Ton inscription n° ' + v.numero + ' est enregistrée. Il reste le paiement.';
-      panneauVirement.appendChild(t);
-
+      t.textContent = 'Merci, ton inscription est enregistrée !';
+      panneauMerci.appendChild(t);
       var p1 = document.createElement('p');
-      p1.innerHTML = '<strong>Paiement à effectuer au plus tard le 12 mars 2027.</strong> Ton inscription est confirmée dès réception du paiement.';
-      panneauVirement.appendChild(p1);
-
-      // Le SVG vient de notre fonction, mais il contient le nom saisi : on
-      // l'affiche comme image, jamais comme HTML.
-      var fig = document.createElement('figure');
-      fig.className = 'rallye-qr';
-      var img = document.createElement('img');
-      img.alt = 'QR-facture : IBAN ' + v.iban + ', référence ' + v.reference + ', montant ' + v.montant + ' CHF';
-      img.src = URL.createObjectURL(new Blob([v.svg], { type: 'image/svg+xml' }));
-      fig.appendChild(img);
-      panneauVirement.appendChild(fig);
-
-      var dl = document.createElement('dl');
-      dl.className = 'rallye-infos';
-      ligne(dl, 'Bénéficiaire', v.beneficiaire);
-      ligne(dl, 'IBAN', v.iban);
-      ligne(dl, 'Référence', v.reference);
-      ligne(dl, 'Montant', v.montant + ' CHF');
-      ligne(dl, 'Communication', v.message);
-      panneauVirement.appendChild(dl);
-
+      p1.textContent = j.facture
+        ? 'Ta facture ' + j.facture + ' arrive par mail à l\'adresse ' + j.email + ', à payer par QR-facture d\'ici au ' + j.echeance + '. Vérifie tes spams si tu ne la vois pas.'
+        : 'Ta facture arrive par mail à l\'adresse ' + j.email + ' dans les prochains jours, à payer par QR-facture dans les 14 jours. Vérifie tes spams si tu ne la vois pas.';
+      panneauMerci.appendChild(p1);
       var p2 = document.createElement('p');
-      p2.textContent = 'Tu reçois aussi ta QR-facture par email, à l\'adresse ' + v.email + '. Vérifie tes spams si tu ne la vois pas.';
-      panneauVirement.appendChild(p2);
-
-      panneauVirement.hidden = false;
-      panneauVirement.focus();
-      panneauVirement.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      p2.textContent = 'À bientôt à Ballaigues, le dimanche 21 mars 2027 !';
+      panneauMerci.appendChild(p2);
+      panneauMerci.hidden = false;
+      panneauMerci.focus();
+      panneauMerci.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   })();
 </script>

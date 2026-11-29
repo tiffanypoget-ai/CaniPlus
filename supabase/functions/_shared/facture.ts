@@ -1,11 +1,13 @@
-// supabase/functions/validate-adhesion/facture.ts
+// supabase/functions/_shared/facture.ts
 // -----------------------------------------------------------------------------
-// Facture PDF de cotisation 2027 pour une adhésion validée sur le site.
-// Reprend le modèle des factures envoyées aux réinscrits le 23.11.2026
-// (« Facture C2027-001 - Vanessa Andrey.pdf ») : en-tête du club, destinataire,
-// lieu et date, numéro, tableau Désignation / Montant, phrase d'échéance,
-// signature, bulletin QR suisse en bas de page.
-// Seule différence voulue : l'échéance, 30 jours après la date de facture.
+// Facture PDF du club avec bulletin QR suisse. Reprend le modèle des factures
+// de cotisation envoyées aux réinscrits le 23.11.2026 (« Facture C2027-001 -
+// Vanessa Andrey.pdf ») : en-tête du club, destinataire, lieu et date, numéro,
+// intitulé, tableau Désignation / Montant, phrase d'échéance, signature,
+// bulletin QR en bas de page.
+// Utilisée par validate-adhesion (cotisation 2027, C2027-NNN) et par
+// rallye-inscription (rallye 2027, R2027-NNN) : seuls changent l'intitulé, les
+// lignes, le numéro, le message de paiement et l'échéance.
 //
 // PDFDocument (pdfkit) et SwissQRBill (swissqrbill/pdf) sont passés en
 // paramètre : la même fonction tourne dans l'edge function (imports npm:) et
@@ -51,13 +53,19 @@ export function lignesCotisation(chiens: string[], demi: boolean): { designation
   }));
 }
 
+/** Lignes d'inscription au rallye : un chien par ligne, prix fixe. */
+export function lignesRallye(chiens: string[], prix: number): { designation: string; montant: number }[] {
+  return chiens.map((nom) => ({ designation: `Inscription rallye 2027, chien : ${nom}`, montant: prix }));
+}
+
 export interface DonneesFacture {
-  numero: string;          // C2027-033
+  numero: string;          // C2027-033, R2027-001
   nom: string;             // « Prénom Nom »
   adresse?: string | null; // seulement pour une facture papier
-  chiens: string[];
-  demi: boolean;
+  intitule: string;        // ligne sous le numéro
+  lignes: { designation: string; montant: number }[];
   montant: number;         // doit égaler la somme des lignes
+  message: string;         // message du bulletin QR
   date: Date;              // date de facture
   echeance: string;        // « 28.12.2026 », renvoyée par le fichier
   logo?: Uint8Array | null;
@@ -68,7 +76,7 @@ export async function facturePdf(
   deps: { PDFDocument: any; SwissQRBill: any },
   d: DonneesFacture,
 ): Promise<Uint8Array> {
-  const lignes = lignesCotisation(d.chiens, d.demi);
+  const lignes = d.lignes;
   const total = lignes.reduce((s, l) => s + l.montant, 0);
   if (Math.abs(total - d.montant) > 0.001) throw new Error(`montant incohérent (${d.montant} / ${total})`);
 
@@ -103,7 +111,7 @@ export async function facturePdf(
   y = 210;
   pdf.fontSize(10).fillColor(gris).text(`Ballaigues, le ${dateLongue(d.date)}`, gauche, y);
   pdf.moveDown(1.2).font('Helvetica-Bold').fontSize(16).fillColor(encre).text(`Facture ${d.numero}`);
-  pdf.moveDown(0.2).font('Helvetica').fontSize(11).fillColor(gris).text('Cotisation annuelle 2027, cours collectifs');
+  pdf.moveDown(0.2).font('Helvetica').fontSize(11).fillColor(gris).text(d.intitule, { width: largeur });
 
   // Tableau
   y = pdf.y + 18;
@@ -132,12 +140,12 @@ export async function facturePdf(
   pdf.moveDown(1).text(CLUB.signature);
 
   // Bulletin QR, débiteur vide comme sur les factures du 23.11.2026. Message
-  // avec le nom (choix de Tiffany du 28.11.2026), pour le relevé PostFinance.
+  // avec numéro et nom (choix de Tiffany du 28.11.2026), pour le relevé.
   new deps.SwissQRBill({
     currency: 'CHF',
     amount: total,
     creditor: { account: CLUB.account, ...CLUB.creditor },
-    message: `Cotisation 2027, ${d.numero}, ${d.nom}`,
+    message: d.message.slice(0, 140),
   }, { language: 'FR' }).attachTo(pdf);
 
   pdf.end();
