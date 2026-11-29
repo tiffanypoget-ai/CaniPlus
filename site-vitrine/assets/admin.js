@@ -1176,6 +1176,42 @@ function afficherContenu() {
       zone.append(plus);
     }
   }
+
+  // Retirer un article du site (comme l'ancien onglet Blog de l'app) :
+  // l'article reste dans la base, il disparaît seulement de caniplus.ch/blog.
+  zone.append(el('h2', 'adm-sous-titre', 'Articles en ligne'));
+  const blocArt = el('div', 'adm-carte');
+  const bArt = btn(contenu.articles ? 'Masquer la liste' : 'Afficher les articles en ligne', 'adm-btn-clair');
+  bArt.addEventListener('click', async () => {
+    if (contenu.articles) { contenu.articles = null; afficherContenu(); return; }
+    bArt.disabled = true;
+    try {
+      const d = await appelerContenu('admin-query', 'list_articles');
+      contenu.articles = (d.articles || []).filter((x) => x.pushed_to_site)
+        .sort((x, y) => String(y.published_at || y.created_at || '').localeCompare(String(x.published_at || x.created_at || '')));
+    } catch (e) { message(e.message, 'erreur'); }
+    afficherContenu();
+  });
+  blocArt.append(el('p', 'adm-aide', 'Pour retirer un article publié par erreur. Il reste dans la base et tu pourras le republier.'), bArt);
+  (contenu.articles || []).forEach((x) => {
+    const ligne = el('div', 'adm-creneau');
+    ligne.append(el('span', null, `${x.title}${x.published_at ? ` (${fmtDate(x.published_at)})` : ''}`));
+    const r = btn('Retirer du site', 'adm-btn-clair adm-btn-danger');
+    r.addEventListener('click', async () => {
+      if (!window.confirm(`Retirer « ${x.title} » de caniplus.ch ?\n\nL'article reste dans la base, il disparaît seulement du blog public (1 à 2 minutes).`)) return;
+      r.disabled = true;
+      try {
+        await appelerContenu('publish-article-to-github', 'unpublish', { article_id: x.id });
+        message(`« ${x.title} » retiré du site.`, 'ok');
+        contenu.articles = contenu.articles.filter((y) => y.id !== x.id);
+        afficherContenu();
+      } catch (e) { message(`Retrait impossible : ${e.message}`, 'erreur'); r.disabled = false; }
+    });
+    ligne.append(r);
+    blocArt.append(ligne);
+  });
+  if (contenu.articles && !contenu.articles.length) blocArt.append(el('p', 'adm-aide', 'Aucun article en ligne.'));
+  zone.append(blocArt);
 }
 
 function carteProposition(p, i, occupe) {
