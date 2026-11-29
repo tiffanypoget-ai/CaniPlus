@@ -256,9 +256,10 @@ function afficherRallye() {
   const chiensPayes = payees.reduce((n, i) => n + (i.nb_chiens || 0), 0);
   const encaisse = payees.reduce((n, i) => n + Number(i.montant_chf || 0), 0);
   const aRecevoir = attente.reduce((n, i) => n + Number(i.montant_chf || 0), 0);
-  const rubans = actives.flatMap((i) => i.rallye_chiens || []).reduce((a, c) => { a[c.ruban] = (a[c.ruban] || 0) + 1; return a; }, {});
-  const apresEcheance = new Date() >= FIN_VIREMENT;
-  const aControler = (i) => apresEcheance && i.moyen_paiement === 'virement' && i.statut === 'en_attente';
+  // Facture en retard : échéance (14 jours, au plus tard le 12 mars) passée
+  // et paiement pas encore reçu. Sans échéance connue : celle du 12 mars.
+  const auj = new Date().toISOString().slice(0, 10);
+  const aControler = (i) => i.statut === 'en_attente' && (i.echeance ? i.echeance < auj : new Date() >= FIN_VIREMENT);
 
   $('rallyeStats').replaceChildren(
     stat('Inscriptions payées', payees.length),
@@ -267,18 +268,17 @@ function afficherRallye() {
     stat('En attente', attente.length, attente.length ? `${chf(aRecevoir)} à recevoir` : null),
   );
 
+  // Bandeaux « Besoin d'espace » souhaités (indicatif, pour le stock).
+  const bandeaux = actives.flatMap((i) => i.rallye_chiens || []).filter((c) => c.bandeau).length;
   const r = $('rallyeRubans');
-  r.replaceChildren(el('strong', null, 'Rubans demandés'));
-  [['jaune', 'Jaune'], ['bleu', 'Bleu']].forEach(([k, l]) => {
-    const s = el('span', 'adm-ruban');
-    s.append(el('span', `adm-point adm-point-${k}`), document.createTextNode(`${l} : ${rubans[k] || 0}`));
-    r.append(s);
-  });
-  r.append(el('span', 'adm-aide', 'Payées et en attente, hors annulées. Le ruban peut encore changer sur place.'));
+  r.replaceChildren();
+  const s = el('span', 'adm-ruban');
+  s.append(el('span', 'adm-point adm-point-jaune'), document.createTextNode(`Bandeaux « Besoin d'espace » souhaités : ${bandeaux}`));
+  r.append(s, el('span', 'adm-aide', 'Indicatif, hors inscriptions annulées. Consigne de 10 CHF en espèces à l\'accueil.'));
 
   const nbCtrl = ins.filter(aControler).length;
   montrer('rallyeAlerte', nbCtrl > 0);
-  if (nbCtrl) $('rallyeAlerte').textContent = `${nbCtrl} virement${nbCtrl > 1 ? 's' : ''} toujours en attente alors que l'échéance du 12 mars est passée. Contrôle le compte PostFinance avant le rallye.`;
+  if (nbCtrl) $('rallyeAlerte').textContent = `${nbCtrl} facture${nbCtrl > 1 ? 's' : ''} en retard (échéance passée, pas encore payée${nbCtrl > 1 ? 's' : ''}). Contrôle le compte PostFinance et la colonne « Payé le » du fichier.`;
 
   document.querySelectorAll('#ongletRallye .adm-filtre').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.filtre === rallye.filtre)));
   const visibles = rallye.filtre === 'tous' ? ins : ins.filter((i) => i.statut === rallye.filtre);
@@ -299,8 +299,9 @@ function afficherRallye() {
     tete.append(qui, etat);
     c.append(tete);
 
-    const infos = [`${i.nb_chiens} chien${i.nb_chiens > 1 ? 's' : ''}`, chf(i.montant_chf), i.moyen_paiement === 'twint' ? 'TWINT' : 'Virement'];
-    if (i.reference_scor) infos.push(`Réf. ${i.reference_scor}`);
+    const infos = [`${i.nb_chiens} chien${i.nb_chiens > 1 ? 's' : ''}`, chf(i.montant_chf)];
+    if (i.facture_numero) infos.push(`Facture ${i.facture_numero}${i.echeance ? `, échéance ${fmtDate(i.echeance)}` : ''}`);
+    else if (i.moyen_paiement === 'twint') infos.push('TWINT');
     if (i.paye_le) infos.push(`Payé le ${fmtDate(i.paye_le)}`);
     if (i.parcours_prevu) infos.push(`Parcours : ${PARCOURS[i.parcours_prevu] || i.parcours_prevu}`);
     c.append(el('p', 'adm-infos', infos.join(' · ')));
@@ -308,28 +309,29 @@ function afficherRallye() {
     const chiens = el('div', 'adm-chiens');
     (i.rallye_chiens || []).forEach((ch) => {
       const s = el('span', 'adm-chien');
-      s.append(el('span', `adm-point adm-point-${ch.ruban}`), document.createTextNode(`${ch.nom}${ch.race ? ` (${ch.race})` : ''} · ${ch.ruban}`));
+      if (ch.bandeau) s.append(el('span', 'adm-point adm-point-jaune'));
+      s.append(document.createTextNode(`${ch.nom}${ch.race ? ` (${ch.race})` : ''}${ch.bandeau ? ' · bandeau' : ''}`));
       chiens.append(s);
     });
     c.append(chiens);
     if (i.note_admin) c.append(el('p', 'adm-aide', i.note_admin));
 
     if (i.moyen_paiement === 'virement' && i.statut === 'en_attente') {
-      const b = el('button', 'adm-btn adm-btn-vert', 'Virement reçu');
+      const b = el('button', 'adm-btn adm-btn-vert', 'Paiement reçu');
       b.type = 'button';
       b.addEventListener('click', async () => {
-        const ok = window.confirm(`Confirmer la réception du virement de ${i.prenom} ${i.nom} (${chf(i.montant_chf)}, réf. ${i.reference_scor || 'sans'}) ?\n\nL'inscription passe en payée et un email de confirmation part tout de suite.`);
+        const ok = window.confirm(`Confirmer le paiement de ${i.prenom} ${i.nom} (${chf(i.montant_chf)}${i.facture_numero ? `, facture ${i.facture_numero}` : ''}) ?\n\nL'inscription passe en payée et un email de confirmation part tout de suite. Pense aussi à remplir « Payé le » dans le fichier.`);
         if (!ok) return;
         b.disabled = true;
         b.textContent = 'Envoi…';
         try {
           await appelerRallye({ action: 'virement_recu', id: i.id });
-          message(`Virement de ${i.prenom} ${i.nom} enregistré, confirmation envoyée.`, 'ok');
+          message(`Paiement de ${i.prenom} ${i.nom} enregistré, confirmation envoyée.`, 'ok');
           await chargerRallye();
         } catch (e) {
           message(e.message, 'erreur');
           b.disabled = false;
-          b.textContent = 'Virement reçu';
+          b.textContent = 'Paiement reçu';
         }
       });
       c.append(b);
@@ -358,8 +360,8 @@ $('rallyeCsv').addEventListener('click', () => {
     .sort((a, b) => `${a.nom} ${a.prenom}`.localeCompare(`${b.nom} ${b.prenom}`, 'fr'))
     .flatMap((i) => (i.rallye_chiens || []).map((c) => ({
       'N°': i.numero, Nom: i.nom, Prénom: i.prenom, Téléphone: i.telephone,
-      Chien: c.nom, Race: c.race || '', Ruban: c.ruban === 'jaune' ? 'Jaune' : 'Bleu',
-      Statut: STATUTS[i.statut] || i.statut, Paiement: i.moyen_paiement === 'twint' ? 'TWINT' : 'Virement',
+      Chien: c.nom, Race: c.race || '', Bandeau: c.bandeau ? 'Oui' : '', Facture: i.facture_numero || '',
+      Statut: STATUTS[i.statut] || i.statut, Paiement: i.moyen_paiement === 'twint' ? 'TWINT' : 'Facture QR',
       'Montant inscription': Number(i.montant_chf), Parcours: PARCOURS[i.parcours_prevu] || '',
     })));
   const csv = toCsv(rows);
@@ -684,8 +686,24 @@ function carteAdhesion(a) {
       if (!window.confirm(`Valider l'adhésion de ${a.prenom} ${a.nom} ?\n\nSon compte est créé et un email de bienvenue part avec son lien d'activation.`)) return;
       v.disabled = true;
       try {
-        await appelerAdhesion('validate', { adhesion_id: a.id, valide_par: 'Tiffany' });
-        message(`Adhésion de ${a.prenom} ${a.nom} validée, email envoyé.`, 'ok');
+        const res = await appelerAdhesion('validate', { adhesion_id: a.id, valide_par: 'Tiffany' });
+        const f = res.sheet || {};
+        const fichier = f.ok && f.statut === 'ajoute'
+          ? ` Ajoutée au fichier des réinscriptions 2027 : facture ${f.facture}, ${chf(f.montant)}, échéance le ${f.echeance}.`
+          : f.ok && f.statut === 'doublon'
+            ? ' Déjà présente dans le fichier des réinscriptions 2027 : rien ajouté.'
+            : ' Ajout au fichier des réinscriptions impossible, à faire à la main.';
+        const fa = res.facture || {};
+        const factureTxt = fa.envoyee
+          ? (fa.destinataire === 'info'
+            ? ` Facture ${fa.numero} envoyée à info@caniplus.ch, à imprimer et poster.`
+            : ` Facture ${fa.numero} envoyée par mail (copie à info@caniplus.ch).`)
+          : fa.raison === 'doublon'
+            ? ' Aucune facture envoyée : ce membre est déjà dans le fichier.'
+            : fa.raison === 'numero_introuvable'
+              ? ' Facture non envoyée, numéro introuvable : à faire à la main.'
+              : ` Facture ${fa.numero || ''} non envoyée : à faire à la main.`;
+        message(`Adhésion de ${a.prenom} ${a.nom} validée, email envoyé.${fichier}${factureTxt}`, f.ok && fa.envoyee ? 'ok' : 'erreur');
         chargerAdhesions();
       } catch (e) { dire(e.message, false); v.disabled = false; }
     });

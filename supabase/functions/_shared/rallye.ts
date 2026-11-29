@@ -3,7 +3,9 @@
 // Utilisé par rallye-inscription, stripe-webhook-club et rallye-admin.
 //
 // Organisateur et encaisseur : l'association Club canin de Ballaigues, CaniPlus.
-// TWINT → compte Stripe CLUB ; virement → compte PostFinance du club.
+// Depuis le 29.11.2026 : une seule façon de payer en ligne, la facture QR
+// (compte PostFinance du club), envoyée toute seule à l'inscription. Sur place
+// le jour J : espèces. Plus de TWINT pour le rallye.
 //
 // Ce module n'importe rien de lourd (pas de PDF) : le webhook Stripe le charge
 // à chaque paiement et doit rester rapide.
@@ -29,10 +31,26 @@ export const CONSIGNES_VERSION = '2027-v1';
 
 // Heure suisse. Le passage à l'heure d'été 2027 tombe le dimanche 28 mars :
 // toutes les dates ci-dessous sont en heure d'hiver (+01:00).
-// Virement accepté jusqu'au 12 mars 2027 inclus, TWINT seul ensuite.
-export const FIN_VIREMENT = new Date('2027-03-13T00:00:00+01:00');
-// Plus d'inscription en ligne une fois le rallye terminé.
-export const FIN_INSCRIPTIONS = new Date('2027-03-21T15:00:00+01:00');
+// Inscription en ligne jusqu'au 12 mars 2027 inclus (dernière échéance de
+// facture). Ensuite, inscription sur place le jour J, paiement en espèces.
+export const FIN_INSCRIPTIONS = new Date('2027-03-13T00:00:00+01:00');
+// Ancien nom, gardé pour les fonctions déployées qui l'importent encore.
+export const FIN_VIREMENT = FIN_INSCRIPTIONS;
+export const TEXTE_CLOS = 'Les inscriptions en ligne sont closes. Tu peux encore t\'inscrire sur place le jour du rallye, paiement en espèces.';
+
+// Bandeau jaune « Besoin d'espace », proposé à l'accueil contre une consigne
+// en espèces, rendue au retour du bandeau. 10 CHF (décision du 29.11.2026).
+// À null, les textes diraient « consigne en espèces » sans chiffre.
+// Dans le formulaire, une case par chien « je pense prendre un bandeau » :
+// indicative, pour prévoir le stock. Rien n'est payé en ligne.
+// Même constante dans la page (site-vitrine/pages/rallye-canin-ballaigues.html).
+// La consigne ne passe jamais par le paiement en ligne.
+export const CONSIGNE_BANDEAU_CHF: number | null = 10;
+const consigne = () => (CONSIGNE_BANDEAU_CHF ? `une consigne de ${CONSIGNE_BANDEAU_CHF} CHF en espèces` : 'une consigne en espèces');
+// Zéro déchet (souhait de Tiffany, 29.11.2026) : le bandeau n'est pas
+// jetable, il est récupéré en fin de journée et resservira aux prochaines
+// éditions. La consigne sert à ça.
+export const TEXTE_BANDEAU = () => `Ton chien a besoin d'espace ? Un bandeau jaune « Besoin d'espace », à fixer au harnais ou à la laisse, t'attend à l'accueil. Zéro déchet : il n'est pas jetable, on le récupère en fin de journée et il resservira aux prochaines éditions. Tu le prends contre ${consigne()}, rendue quand tu le rapportes.`;
 
 export const SITE_URL = 'https://caniplus.ch';
 export const PAGE_URL = `${SITE_URL}/pages/rallye-canin-ballaigues`;
@@ -116,8 +134,10 @@ export type Inscription = {
   moyen_paiement: 'twint' | 'virement';
   statut: string;
   reference_scor: string | null;
+  facture_numero?: string | null;
+  echeance?: string | null;
 };
-export type Chien = { nom: string; race: string | null; ruban: 'jaune' | 'bleu' };
+export type Chien = { nom: string; race: string | null; ruban?: 'jaune' | 'bleu' | null; bandeau?: boolean | null };
 
 export function esc(s: unknown): string {
   return String(s ?? '')
@@ -153,7 +173,7 @@ function wrapEmail(bodyHtml: string): string {
 export type PieceJointe = { name: string; content: string }; // content en base64
 
 export async function sendEmail(
-  to: string, name: string | null, subject: string, bodyHtml: string, attachments: PieceJointe[] = [],
+  to: string, name: string | null, subject: string, bodyHtml: string, attachments: PieceJointe[] = [], bcc: string[] = [],
 ): Promise<boolean> {
   const apiKey = Deno.env.get('BREVO_API_KEY') ?? '';
   if (!apiKey) {
@@ -171,6 +191,7 @@ export async function sendEmail(
         subject,
         htmlContent: wrapEmail(bodyHtml),
         ...(attachments.length ? { attachment: attachments } : {}),
+        ...(bcc.length ? { bcc: bcc.map((email) => ({ email })) } : {}),
       }),
     });
     if (!r.ok) {
@@ -209,8 +230,8 @@ const BLOC_COLLECTE = `
     Seconde main bienvenue si le matériel est en excellent état.
   </div>`;
 
-// Les neuf consignes, en version courte. La laisse d'abord, les rubans ensuite.
-const BLOC_CONSIGNES = `
+// Les neuf consignes, en version courte. La laisse d'abord.
+const BLOC_CONSIGNES = () => `
   <div style="background:#F8F5F0;border-radius:12px;padding:16px 18px;margin:20px 0;">
     <div style="font-size:14px;font-weight:700;margin-bottom:8px;">Les consignes de sécurité</div>
     <ol style="margin:0;padding-left:20px;font-size:13px;line-height:1.7;color:#3d3d3d;">
@@ -220,7 +241,7 @@ const BLOC_CONSIGNES = `
       <li>Ramasse les crottes de ton chien, sur le site comme sur les parcours.</li>
       <li>Aux postes ludiques, ton chien participe s'il en a envie. On ne force jamais un chien.</li>
       <li>Un chien malade ou blessé reste à la maison.</li>
-      <li><strong>Ruban jaune</strong> : ce chien a besoin d'espace, garde tes distances. <strong>Ruban bleu</strong> : ce chien est à l'aise avec les autres chiens. On te remet le ruban de ton chien à l'accueil.</li>
+      <li>Un chien qui porte le <strong>bandeau jaune « Besoin d'espace »</strong> a besoin qu'on garde ses distances. ${esc(TEXTE_BANDEAU())}</li>
       <li>Les femelles en chaleur sont acceptées, sous la responsabilité de leur propriétaire.</li>
       <li>Tu restes responsable de ton chien pendant toute la journée.</li>
     </ol>
@@ -229,18 +250,18 @@ const BLOC_CONSIGNES = `
 
 function blocRecap(ins: Inscription, chiens: Chien[]): string {
   const lignes = chiens.map((c) =>
-    `<li>${esc(c.nom)}${c.race ? ` (${esc(c.race)})` : ''} · ruban ${c.ruban === 'jaune' ? 'jaune' : 'bleu'}</li>`).join('');
+    `<li>${esc(c.nom)}${c.race ? ` (${esc(c.race)})` : ''}${c.bandeau ? ` · bandeau « Besoin d'espace » à prendre à l'accueil (${esc(consigne())})` : ''}</li>`).join('');
   const parcours = ins.parcours_prevu ? PARCOURS[ins.parcours_prevu] ?? '' : '';
   return `
   <div style="border:1px solid #e6e9ec;border-radius:12px;padding:16px 18px;margin:20px 0;font-size:14px;line-height:1.7;">
-    <div style="font-weight:700;margin-bottom:6px;">Ton inscription n° ${ins.numero}</div>
+    <div style="font-weight:700;margin-bottom:6px;">Ton inscription${ins.facture_numero ? ` (facture ${esc(ins.facture_numero)})` : ` n° ${ins.numero}`}</div>
     <ul style="margin:0 0 8px;padding-left:20px;">${lignes}</ul>
     ${parcours ? `Parcours prévu : ${esc(parcours)}<br/>` : ''}
     Montant : <strong>${chf(ins.montant_chf)}</strong> (${ins.nb_chiens} × ${PRIX_PAR_CHIEN_CHF} CHF)
   </div>`;
 }
 
-// TWINT payé, ou virement reçu : même contenu.
+// Paiement reçu (pointé dans l'admin) : confirmation.
 export function emailConfirmation(ins: Inscription, chiens: Chien[]): { subject: string; html: string } {
   const html = [
     H('Ton inscription au rallye est confirmée'),
@@ -251,38 +272,42 @@ export function emailConfirmation(ins: Inscription, chiens: Chien[]): { subject:
     P(`<strong>N'oublie pas le carnet de vaccination</strong> de ${ins.nb_chiens > 1 ? 'chacun de tes chiens' : 'ton chien'} : on te le demande à l'accueil.`),
     P('Le rallye a lieu par tous les temps. Prévois des habits adaptés, pour toi comme pour ton chien.'),
     BLOC_COLLECTE,
-    BLOC_CONSIGNES,
+    BLOC_CONSIGNES(),
     P('À bientôt sur les chemins,<br/>Tiffany'),
   ].join('');
   return { subject: 'Rallye canin de Ballaigues : ton inscription est confirmée', html };
 }
 
-export function emailVirementDemande(ins: Inscription, chiens: Chien[], pdfJoint: boolean): { subject: string; html: string } {
-  const ref = formatReference(ins.reference_scor ?? '');
+// Mail d'inscription, avec la facture QR en pièce jointe (29.11.2026).
+// Remplace l'ancien mail « QR-facture » du virement. Garde la collecte pour
+// Les Gamelles du Cœur et les consignes : un seul mail.
+export function emailInscription(ins: Inscription, chiens: Chien[], facture: string, echeance: string): { subject: string; html: string } {
   const html = [
-    H('Ton inscription au rallye est enregistrée'),
-    P(`Bonjour ${esc(ins.prenom)},`),
-    P(`Merci pour ton inscription au Rallye canin de Ballaigues. Il reste à payer par virement.${pdfJoint ? ' Ta QR-facture est jointe à cet email : scanne-la avec ton app bancaire.' : ''}`),
+    P('Bonjour,'),
+    P('Ton inscription au Rallye canin de Ballaigues du dimanche 21 mars 2027 est bien enregistrée. Merci !'),
+    P(`Tu trouveras ta facture en pièce jointe. Le plus simple pour payer est de scanner le code QR en bas de la facture avec ton app bancaire, d'ici au ${esc(echeance)}.`),
+    P(`Les infos pratiques (horaires, parcours, accès) sont sur <a href="${PAGE_URL}" style="color:#1e8db8;">caniplus.ch/pages/rallye-canin-ballaigues</a>.`),
     blocRecap(ins, chiens),
-    `<div style="background:#fdf3e3;border-left:4px solid #9a5b00;border-radius:12px;padding:16px 18px;margin:20px 0;font-size:14px;line-height:1.8;">
-       <strong>Coordonnées du virement</strong><br/>
-       Bénéficiaire : ${esc(CREANCIER.name)}, Chez Thouny 6, 1338 Ballaigues<br/>
-       IBAN : <strong>${IBAN_AFFICHE}</strong><br/>
-       Référence : <strong>${esc(ref)}</strong><br/>
-       Montant : <strong>${chf(ins.montant_chf)}</strong><br/>
-       Communication : ${esc(messageVirement(ins.prenom, ins.nom))}
-     </div>`,
-    P('<strong>Paiement à effectuer au plus tard le 12 mars 2027.</strong> Ton inscription est confirmée dès réception du paiement.'),
-    P('Indique bien la référence : c\'est elle qui nous permet de relier ton paiement à ton inscription.'),
     BLOC_EVENEMENT,
-    P('Aucun remboursement n\'est possible après l\'inscription, sauf si le rallye est annulé par le club ou sur décision des autorités.'),
-    P('À bientôt,<br/>Tiffany'),
+    P(esc(TEXTE_BANDEAU())),
+    BLOC_COLLECTE,
+    BLOC_CONSIGNES(),
+    P('Le rallye a lieu par tous les temps. Aucun remboursement n\'est possible après l\'inscription, sauf si le rallye est annulé par le club ou sur décision des autorités.'),
+    P('À bientôt à Ballaigues !'),
+    P('Tiffany Cotting<br/>Club canin de Ballaigues, CaniPlus'),
   ].join('');
-  return { subject: 'Rallye canin de Ballaigues : ta QR-facture', html };
+  return { subject: `Rallye canin 2027, ton inscription (facture ${facture})`, html };
+}
+
+// Le fichier n'a pas répondu : pas de numéro, donc pas de facture (mieux
+// vaut pas de facture qu'un numéro en double). Tiffany traite à la main.
+export function emailSansFacture(ins: Inscription, chiens: Chien[], erreur: string): { subject: string; html: string } {
+  const copie = emailCopieAdmin(ins, chiens, `Le fichier « Inscriptions Rallye 2027 » n'a pas répondu (${erreur}). L'inscription est enregistrée en base, mais aucune facture n'est partie. À ajouter au fichier et à facturer à la main.`);
+  return { subject: 'Rallye : inscription sans facture, à traiter à la main', html: copie.html };
 }
 
 export function emailCopieAdmin(ins: Inscription, chiens: Chien[], contexte: string): { subject: string; html: string } {
-  const lignes = chiens.map((c) => `<li>${esc(c.nom)}${c.race ? ` (${esc(c.race)})` : ''} · ${c.ruban}</li>`).join('');
+  const lignes = chiens.map((c) => `<li>${esc(c.nom)}${c.race ? ` (${esc(c.race)})` : ''}${c.bandeau ? ' · bandeau souhaité' : ''}</li>`).join('');
   const html = [
     H(`Rallye : nouvelle inscription n° ${ins.numero}`),
     P(esc(contexte)),
@@ -291,8 +316,8 @@ export function emailCopieAdmin(ins: Inscription, chiens: Chien[], contexte: str
        ${esc(ins.email)} · ${esc(ins.telephone)}<br/>
        ${esc(ins.npa)} ${esc(ins.localite)}<br/>
        Parcours : ${esc(ins.parcours_prevu ? PARCOURS[ins.parcours_prevu] : 'non indiqué')}<br/>
-       Paiement : ${ins.moyen_paiement === 'twint' ? 'TWINT' : 'virement'} · ${chf(ins.montant_chf)}
-       ${ins.reference_scor ? `<br/>Référence : ${esc(formatReference(ins.reference_scor))}` : ''}
+       Paiement : ${ins.moyen_paiement === 'twint' ? 'TWINT' : 'facture QR'} · ${chf(ins.montant_chf)}
+       ${ins.facture_numero ? `<br/>Facture : ${esc(ins.facture_numero)}${ins.echeance ? `, échéance ${esc(ins.echeance)}` : ''}` : ''}
        <ul style="padding-left:20px;">${lignes}</ul>
      </div>`,
   ].join('');
@@ -305,7 +330,7 @@ export async function chargerInscription(
 ): Promise<{ ins: Inscription; chiens: Chien[] } | null> {
   const { data: ins } = await supabase.from('rallye_inscriptions').select('*').eq('id', id).maybeSingle();
   if (!ins) return null;
-  const { data: chiens } = await supabase.from('rallye_chiens').select('nom, race, ruban').eq('inscription_id', id);
+  const { data: chiens } = await supabase.from('rallye_chiens').select('nom, race, ruban, bandeau').eq('inscription_id', id);
   return { ins: ins as Inscription, chiens: (chiens ?? []) as Chien[] };
 }
 
