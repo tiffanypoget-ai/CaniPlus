@@ -166,7 +166,7 @@ function renderArticleHtml(a: Article, others: Article[]): string {
   const cleanExcerpt = stripGitConflictMarkers(a.excerpt ?? '');
   const cleanContent = stripGitConflictMarkers(a.content ?? '');
   const title       = a.title;
-  const metaTitle   = a.meta_title   || `${title} — CaniPlus`;
+  const metaTitle   = a.meta_title   || `${title} | CaniPlus`;
   const metaDesc    = a.meta_description || cleanExcerpt || '';
   const kwCat       = labelForCategory(a.category);
   const metaKw      = a.meta_keywords
@@ -217,7 +217,7 @@ ${related.map(r => `      <li><a href="/blog/${escapeAttr(r.slug)}">${escapeHtml
 <title>${escapeHtml(metaTitle)}</title>
 <meta name="description" content="${escapeAttr(metaDesc)}" />
 <meta name="keywords" content="${escapeAttr(metaKw)}" />
-<meta name="author" content="${escapeAttr(authorName)} — CaniPlus" />
+<meta name="author" content="${escapeAttr(authorName)}, CaniPlus" />
 <meta name="robots" content="index, follow, max-image-preview:large" />
 <link rel="canonical" href="${url}" />
 
@@ -383,8 +383,8 @@ ${relatedHtml}
 
 <section class="cta-band">
   <div class="container">
-    <h2>Besoin d'un œil extérieur sur votre chien ?</h2>
-    <p>Un cours privé peut faire gagner des mois. Parlez-nous de votre situation.</p>
+    <h2>Besoin d'un œil extérieur sur ton chien&nbsp;?</h2>
+    <p>Un cours privé peut faire gagner des mois. Parle-nous de ta situation.</p>
     <a href="/#contact" class="btn btn-primary">Nous contacter</a>
   </div>
 </section>
@@ -393,7 +393,7 @@ ${relatedHtml}
   <div class="container">
     <div>
       <img src="/images/logo-caniplus.png" alt="CaniPlus" class="footer-logo" />
-      <p>CaniPlus — Éducation canine bienveillante à Ballaigues (Vaud).</p>
+      <p>CaniPlus, éducation canine bienveillante à Ballaigues (Vaud).</p>
     </div>
     <div>
       <h4>Nos prestations</h4>
@@ -461,7 +461,7 @@ function renderIndexHtml(allPublished: Article[]): string {
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
-<title>Blog CaniPlus — Articles sur l'éducation canine bienveillante</title>
+<title>Blog CaniPlus : l'éducation canine bienveillante</title>
 <meta name="description" content="Articles pratiques sur l'éducation canine : tirage en laisse, socialisation, anxiété de séparation, chien réactif. Écrits par Tiffany Cotting, éducatrice canine à Ballaigues (Vaud)." />
 <meta name="keywords" content="blog éducation canine, articles comportement chien, conseils dressage chien, éducateur canin Vaud, CaniPlus" />
 <meta name="robots" content="index, follow, max-image-preview:large" />
@@ -470,7 +470,7 @@ function renderIndexHtml(allPublished: Article[]): string {
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="fr_CH" />
 <meta property="og:url" content="${BLOG_URL}" />
-<meta property="og:title" content="Blog CaniPlus — Articles sur l'éducation canine" />
+<meta property="og:title" content="Blog CaniPlus : l'éducation canine bienveillante" />
 <meta property="og:description" content="Articles pratiques, méthodes bienveillantes, conseils testés sur le terrain." />
 <meta property="og:image" content="https://caniplus.ch/images/og-image.jpg" />
 <meta property="og:site_name" content="CaniPlus" />
@@ -590,8 +590,8 @@ ${JSON.stringify({
 <section class="hero-local">
   <div class="container">
     <span class="eyebrow">Blog · Éducation canine bienveillante</span>
-    <h1>Articles sur l'éducation de votre <em>chien</em></h1>
-    <p class="lead">Des articles concrets, testés sur le terrain, sans promesse miraculeuse. Écrits par Tiffany Cotting, éducatrice canine à Ballaigues (VD). Notre but : vous donner la bonne clé pour chaque situation, et vous permettre de comprendre <em>pourquoi</em> ça marche.</p>
+    <h1>Articles sur l'éducation de ton <em>chien</em></h1>
+    <p class="lead">Des articles concrets, testés sur le terrain, sans promesse miraculeuse. Écrits par Tiffany Cotting, éducatrice canine à Ballaigues (VD). Notre but : te donner la bonne clé pour chaque situation, et te permettre de comprendre <em>pourquoi</em> ça marche.</p>
   </div>
 </section>
 
@@ -614,14 +614,14 @@ ${JSON.stringify({
     </ul>
 
     <h2>Besoin d'un accompagnement personnalisé ?</h2>
-    <p>Les articles sont là pour comprendre. Pour un travail concret avec votre chien, le <a href="/pages/cours-prive-comportement-chien">cours privé</a> reste le format le plus efficace. Pour les bases et la socialisation régulière, rejoignez-nous en <a href="/pages/cours-collectif-education-canine">cours collectif</a>.</p>
+    <p>Les articles sont là pour comprendre. Pour un travail concret avec ton chien, le <a href="/pages/cours-prive-comportement-chien">cours privé</a> reste le format le plus efficace. Pour les bases et la socialisation régulière, rejoins-nous en <a href="/pages/cours-collectif-education-canine">cours collectif</a>.</p>
   </div>
 </article>
 
 <section class="cta-band">
   <div class="container">
     <h2>Une question qui mériterait un article ?</h2>
-    <p>Dites-nous ce qui vous bloque avec votre chien. Vos questions nourrissent le blog.</p>
+    <p>Dis-nous ce qui te bloque avec ton chien. Tes questions nourrissent le blog.</p>
     <a href="/#contact" class="btn btn-primary">Proposer un sujet</a>
   </div>
 </section>
@@ -630,7 +630,7 @@ ${JSON.stringify({
   <div class="container">
     <div>
       <img src="/images/logo-caniplus.png" alt="CaniPlus" class="footer-logo" />
-      <p>CaniPlus — Éducation canine bienveillante à Ballaigues (Vaud).</p>
+      <p>CaniPlus, éducation canine bienveillante à Ballaigues (Vaud).</p>
     </div>
     <div>
       <h4>Nos prestations</h4>
