@@ -11,9 +11,8 @@
   tout passe par Supabase avec le JWT de la personne connectée, et chaque
   fonction ou règle d'accès revérifie le rôle côté serveur.
 
-  Onglets livrés : Soirées, Cours privés, Adhésions, Rallye, Fiches.
-  À venir : Contenu. En attendant, il reste sur
-  app.caniplus.ch/admin.
+  Onglets livrés : Soirées, Cours privés, Adhésions, Rallye, Fiches,
+  Contenu (bundles éditoriaux, repris de l'onglet Éditorial de l'app).
 
   Logique dans /assets/admin.js, styles dans /assets/admin.css.
 -->
@@ -71,7 +70,8 @@
       <button type="button" role="tab" class="adm-onglet" data-onglet="adhesions" aria-selected="false">Adhésions</button>
       <button type="button" role="tab" class="adm-onglet" data-onglet="rallye" aria-selected="false">Rallye</button>
       <button type="button" role="tab" class="adm-onglet" data-onglet="fiches" aria-selected="false">Fiches</button>
-      <button type="button" role="tab" class="adm-onglet" data-onglet="bientot" aria-selected="false">Le reste</button>
+      <button type="button" role="tab" class="adm-onglet" data-onglet="contenu" aria-selected="false">Contenu</button>
+      <button type="button" role="tab" class="adm-onglet" data-onglet="membres" aria-selected="false">Membres</button>
     </nav>
 
     <!-- Soirées -->
@@ -140,14 +140,16 @@
       <div id="rallyeListe"></div>
     </div>
 
-    <!-- Le reste -->
-    <div class="adm-panneau" id="ongletBientot" hidden>
-      <div class="adm-carte">
-        <h2>Bientôt ici</h2>
-        <p>Le contenu (bundles éditoriaux) arrive dans cette page. La création et la suppression d'une soirée aussi. En attendant, ils restent dans l'admin de l'app :</p>
-        <p><a class="adm-btn" href="https://app.caniplus.ch/admin">Ouvrir l'admin de l'app</a></p>
-        <p class="adm-aide">Si l'admin de l'app te demande de te connecter : app.caniplus.ch/connexion.</p>
-      </div>
+    <!-- Contenu (bundles éditoriaux) -->
+    <!-- Membres -->
+    <div class="adm-panneau" id="ongletMembres" hidden>
+      <p class="adm-aide adm-intro">Tous les comptes du site (membres du club et clientes de l'espace). Retrouve une personne, offre-lui le premium ou supprime son compte.</p>
+      <input type="search" id="membresRecherche" class="adm-recherche" placeholder="Nom, email, téléphone ou chien" aria-label="Rechercher un membre" />
+      <div id="membresListe"></div>
+    </div>
+
+    <div class="adm-panneau" id="ongletContenu" hidden>
+      <div id="contenuZone"></div>
     </div>
   </section>
 </main>
