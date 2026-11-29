@@ -423,6 +423,11 @@ function puce(texte, genre) { return el('span', `adm-statut adm-puce-${genre}`, 
 function afficherSoirees() {
   const zone = $('soireesListe');
   zone.replaceChildren();
+  // Nouvelle soirée : créée en brouillon, à publier ensuite dans « Modifier ».
+  const bNouv = el('button', 'adm-btn', soirees.creation ? 'Fermer' : 'Nouvelle soirée'); bNouv.type = 'button';
+  bNouv.addEventListener('click', () => { soirees.creation = !soirees.creation; afficherSoirees(); });
+  zone.append(bNouv);
+  if (soirees.creation) zone.append(formulaireNouvelleSoiree());
   // À venir d'abord (la plus proche en tête), puis les passées, la plus récente en tête.
   const maintenant = Date.now();
   const avenir = soirees.liste.filter((x) => !x.event_date || new Date(x.event_date).getTime() > maintenant - 12 * 3600 * 1000);
@@ -461,6 +466,13 @@ function carteSoiree(x) {
   const bFiche = el('button', 'adm-btn adm-btn-clair', 'Envoyer la fiche récap'); bFiche.type = 'button';
   const bReplay = el('button', 'adm-btn adm-btn-clair', 'Envoyer le replay'); bReplay.type = 'button';
   actions.append(bModif, bInscr, bFiche, bReplay);
+  // Suppression réservée aux brouillons, comme dans l'admin de l'app : une
+  // soirée publiée se dépublie d'abord (« Modifier », décocher « Publiée »).
+  if (!x.is_published) {
+    const bSuppr = el('button', 'adm-btn adm-btn-clair adm-btn-danger', 'Supprimer'); bSuppr.type = 'button';
+    bSuppr.addEventListener('click', () => supprimerSoiree(x, bSuppr));
+    actions.append(bSuppr);
+  }
   c.append(actions);
   const retour = el('p', 'adm-ligne'); retour.hidden = true; c.append(retour);
   const dire = (texte, ok) => { retour.textContent = texte; retour.className = `adm-ligne ${ok ? 'adm-ok' : 'adm-ko'}`; retour.hidden = false; };
@@ -538,6 +550,90 @@ function entree(type, valeur, attrs = {}) {
   i.type = type; i.value = valeur || '';
   Object.entries(attrs).forEach(([k, v]) => i.setAttribute(k, v));
   return i;
+}
+
+const slugifier = (t) => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/, '');
+
+// Création d'une soirée (digital_products, category 'soiree'), en brouillon.
+// Même contenu que l'admin de l'app. Le calendrier de la page Soirées est
+// écrit en HTML : une nouvelle soirée n'y apparaît qu'une fois sa ligne
+// ajoutée (avec l'identifiant affiché ici).
+function formulaireNouvelleSoiree() {
+  const f = el('form', 'adm-form adm-carte');
+  const titre = entree('text', '', { maxlength: '120', placeholder: 'La réactivité en balade' });
+  const sous = entree('text', '', { maxlength: '200', placeholder: 'Une phrase qui résume la soirée' });
+  const date = entree('datetime-local', '');
+  const prix = entree('number', '20', { min: '1', step: '0.5' });
+  const places = entree('number', '20', { min: '1', step: '1' });
+  const desc = document.createElement('textarea'); desc.rows = 6; desc.className = 'adm-textarea';
+  desc.placeholder = 'Une soirée en visio pour…\n\nAu programme :\n• …\n• …';
+  const err = el('p', 'adm-erreur'); err.hidden = true;
+  const ok = el('button', 'adm-btn', 'Créer la soirée (brouillon)'); ok.type = 'submit';
+  f.append(
+    el('strong', null, 'Nouvelle soirée'),
+    champ('Titre', titre), champ('Sous-titre', sous), champ('Date et heure', date, 'Les soirées ont lieu de 20h00 à 21h30.'),
+    champ('Prix (CHF)', prix), champ('Places', places, '20 au maximum par soirée, sans minimum.'),
+    champ('Programme', desc, 'Repris sur la page Soirées quand on y ajoute la soirée. Lien Zoom, replay et fiche récap se règlent ensuite dans « Modifier ».'),
+    el('p', 'adm-aide', 'La soirée est créée en brouillon. Pour qu\'elle s\'affiche sur la page Soirées du site, il faut aussi ajouter sa ligne au calendrier : demande-le à Claude avec l\'identifiant qui s\'affichera.'),
+    err, ok,
+  );
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    err.hidden = true;
+    const t = titre.value.trim();
+    if (!t || !date.value) { err.textContent = 'Il faut au moins un titre et une date.'; err.hidden = false; return; }
+    const d = new Date(date.value);
+    const slug = `soiree-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${slugifier(t)}`;
+    ok.disabled = true; ok.textContent = 'Création…';
+    try {
+      const { error } = await sb.from('digital_products').insert({
+        slug, title: t, subtitle: sous.value.trim() || null, description: sous.value.trim() || t,
+        long_description: desc.value.trim() || null, event_date: d.toISOString(), event_duration_min: 90,
+        price_chf: Number(prix.value) || 20, capacity: Number(places.value) || 20,
+        category: 'soiree', is_published: false, event_cancelled: false,
+      });
+      if (error) throw error;
+      soirees.creation = false;
+      message(`Soirée « ${t} » créée en brouillon. Identifiant : ${slug}.`, 'ok');
+      await chargerSoirees();
+    } catch (e2) {
+      err.textContent = /duplicate|unique/i.test(e2.message) ? 'Une soirée avec ce titre existe déjà ce mois-là.' : `Création impossible : ${e2.message}`;
+      err.hidden = false; ok.disabled = false; ok.textContent = 'Créer la soirée (brouillon)';
+    }
+  });
+  return f;
+}
+
+// Suppression d'un brouillon. Les inscriptions partent d'abord
+// (user_purchases.product_id en ON DELETE RESTRICT) ; webinar_access et
+// soiree_emails_sent suivent en cascade. Le PDF reste dans le stockage.
+async function supprimerSoiree(x, bouton) {
+  const { count, error } = await sb.from('user_purchases').select('id', { count: 'exact', head: true }).eq('product_id', x.id);
+  if (error) { message(`Impossible de compter les inscriptions : ${error.message}`, 'erreur'); return; }
+  const detail = count > 0
+    ? `\n\nATTENTION : ${count} inscription${count > 1 ? 's' : ''} seront supprimées avec elle, définitivement.`
+    : '\n\nAucune inscription rattachée.';
+  if (!window.confirm(`Supprimer définitivement la soirée « ${x.title} » ?${detail}`)) return;
+  if (count > 0) {
+    const saisi = window.prompt(`Pour confirmer, retape le titre exact de la soirée :\n\n${x.title}`);
+    if (saisi === null) return;
+    if (saisi.trim() !== x.title.trim()) { message('Titre incorrect : la soirée n\'a pas été supprimée.', 'erreur'); return; }
+  }
+  bouton.disabled = true;
+  try {
+    if (count > 0) {
+      const { error: e1 } = await sb.from('user_purchases').delete().eq('product_id', x.id);
+      if (e1) throw e1;
+    }
+    const { error: e2 } = await sb.from('digital_products').delete().eq('id', x.id);
+    if (e2) throw e2;
+    message(`Soirée « ${x.title} » supprimée.`, 'ok');
+    await chargerSoirees();
+  } catch (e3) {
+    message(`Suppression impossible : ${e3.message}`, 'erreur');
+    bouton.disabled = false;
+  }
 }
 
 function formulaireSoiree(x, a) {

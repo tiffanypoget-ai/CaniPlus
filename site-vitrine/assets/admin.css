@@ -149,3 +149,10 @@ body.page-admin { background: var(--gray-bg); min-height: 100vh; }
 .adm-creneau { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 8px 0; border-top: 1px solid var(--border); font-size: 15px; }
 .adm-creneau .adm-btn { padding: 6px 14px; }
 #ongletCours .adm-filtres { margin-bottom: 14px; }
+
+/* Soirées : création et suppression */
+#soireesListe > .adm-btn { margin-bottom: 14px; }
+#soireesListe > .adm-form { margin-bottom: 18px; }
+.adm-textarea { padding: 10px 12px; font-size: 16px; font-family: inherit; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--field-bg); width: 100%; resize: vertical; }
+.adm-champ input[type="number"] { padding: 10px 12px; font-size: 16px; font-family: inherit; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--field-bg); width: 100%; }
+.adm-btn-danger { color: #b42318; border-color: #f1c4bf; }
