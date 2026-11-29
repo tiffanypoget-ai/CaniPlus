@@ -71,6 +71,7 @@
       <button type="button" role="tab" class="adm-onglet" data-onglet="rallye" aria-selected="false">Rallye</button>
       <button type="button" role="tab" class="adm-onglet" data-onglet="fiches" aria-selected="false">Fiches</button>
       <button type="button" role="tab" class="adm-onglet" data-onglet="contenu" aria-selected="false">Contenu</button>
+      <button type="button" role="tab" class="adm-onglet" data-onglet="membres" aria-selected="false">Membres</button>
     </nav>
 
     <!-- Soirées -->
@@ -140,6 +141,13 @@
     </div>
 
     <!-- Contenu (bundles éditoriaux) -->
+    <!-- Membres -->
+    <div class="adm-panneau" id="ongletMembres" hidden>
+      <p class="adm-aide adm-intro">Tous les comptes du site (membres du club et clientes de l'espace). Retrouve une personne, offre-lui le premium ou supprime son compte.</p>
+      <input type="search" id="membresRecherche" class="adm-recherche" placeholder="Nom, email, téléphone ou chien" aria-label="Rechercher un membre" />
+      <div id="membresListe"></div>
+    </div>
+
     <div class="adm-panneau" id="ongletContenu" hidden>
       <div id="contenuZone"></div>
     </div>

@@ -192,3 +192,11 @@ body.page-admin { background: var(--gray-bg); min-height: 100vh; }
 @media (min-width: 960px) {
   .adm-propositions { grid-template-columns: repeat(3, 1fr); }
 }
+
+/* Membres */
+.adm-recherche { width: 100%; padding: 12px 14px; font-size: 16px; font-family: inherit; border: 1px solid var(--border); border-radius: var(--r-sm); background: #fff; margin: 0 0 14px; }
+.adm-membre-detail { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
+.adm-dl { margin: 0 0 10px; }
+.adm-dl > div { display: grid; grid-template-columns: 120px 1fr; gap: 8px; padding: 4px 0; font-size: 14px; }
+.adm-dl dt { font-weight: 600; }
+.adm-dl dd { margin: 0; overflow-wrap: anywhere; }

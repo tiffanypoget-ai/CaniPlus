@@ -105,7 +105,7 @@ $('admDeconnexion').addEventListener('click', deconnecter);
 $('btnChangerCompte').addEventListener('click', deconnecter);
 
 // ── Onglets ───────────────────────────────────────────────────────────
-const ONGLETS = { soirees: 'ongletSoirees', cours: 'ongletCours', adhesions: 'ongletAdhesions', rallye: 'ongletRallye', fiches: 'ongletFiches', contenu: 'ongletContenu' };
+const ONGLETS = { soirees: 'ongletSoirees', cours: 'ongletCours', adhesions: 'ongletAdhesions', rallye: 'ongletRallye', fiches: 'ongletFiches', contenu: 'ongletContenu', membres: 'ongletMembres' };
 function lireOnglet() {
   const h = window.location.hash.replace('#', '');
   return ONGLETS[h] ? h : 'soirees';
@@ -121,6 +121,7 @@ function ouvrirOnglet(nom) {
   if (nom === 'adhesions') chargerAdhesions();
   if (nom === 'cours') chargerCours();
   if (nom === 'contenu') chargerContenu();
+  if (nom === 'membres') chargerMembres();
 }
 document.querySelectorAll('.adm-onglet').forEach((b) => b.addEventListener('click', () => ouvrirOnglet(b.dataset.onglet)));
 
@@ -1744,6 +1745,153 @@ async function publierBundle() {
     ed.occupe = null; afficherEditeur();
     annoncer('Bundle publié.', 'ok');
   } catch (e) { ed.occupe = null; afficherEditeur(); annoncer(`Publication impossible : ${e.message}`, 'erreur'); }
+}
+
+// ── Membres ───────────────────────────────────────────────────────────
+// Trois besoins seulement (Tiffany, 29.11.2026) : retrouver une personne,
+// offrir ou retirer le premium, supprimer un compte. Le suivi des membres
+// et des cotisations vit dans le Google Sheets « Réinscriptions 2027 ».
+// Mêmes actions qu'avant dans l'app : admin-query list_members,
+// get_member_details, set_premium, delete_member (via admin-auth-proxy).
+const membres = { liste: [], chiens: {}, ouvert: null, details: {} };
+const appelerMembres = (action, payload = null) => appelerCours(action, payload, 'admin-query');
+const premiumActif = (m) => m.premium_until && new Date(m.premium_until) > new Date();
+
+async function chargerMembres() {
+  const zone = $('membresListe');
+  zone.replaceChildren(el('p', 'adm-aide', 'Chargement…'));
+  try {
+    const d = await appelerMembres('list_members');
+    membres.liste = d.members || [];
+    // Les noms des chiens servent à la recherche (« Rio »).
+    try {
+      const c = await appelerMembres('list_dogs');
+      membres.chiens = {};
+      (c.dogs || []).forEach((g) => { (membres.chiens[g.owner_id] = membres.chiens[g.owner_id] || []).push(g.name); });
+    } catch (_e) { /* recherche sans les chiens */ }
+    afficherMembres();
+  } catch (e) {
+    zone.replaceChildren(el('p', 'adm-erreur', e.message));
+  }
+}
+
+function sansAccent(t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
+
+function afficherMembres() {
+  const zone = $('membresListe');
+  const q = sansAccent($('membresRecherche').value.trim());
+  const liste = membres.liste.filter((m) => !q || sansAccent([m.full_name, m.email, m.phone, (membres.chiens[m.id] || []).join(' ')].join(' ')).includes(q));
+  zone.replaceChildren();
+  const nbMembres = membres.liste.filter((m) => m.user_type === 'member').length;
+  const nbPremium = membres.liste.filter(premiumActif).length;
+  zone.append(el('p', 'adm-aide', `${membres.liste.length} compte${membres.liste.length > 1 ? 's' : ''}, dont ${nbMembres} membre${nbMembres > 1 ? 's' : ''} du club et ${nbPremium} avec le premium actif.${q ? ` ${liste.length} résultat${liste.length > 1 ? 's' : ''}.` : ''}`));
+  liste.slice(0, q ? 200 : 60).forEach((m) => zone.append(carteMembre(m)));
+  if (!q && liste.length > 60) zone.append(el('p', 'adm-aide', 'Les 60 comptes les plus récents sont affichés. Utilise la recherche pour les autres.'));
+}
+$('membresRecherche').addEventListener('input', () => afficherMembres());
+
+function carteMembre(m) {
+  const c = el('div', 'adm-carte adm-membre');
+  const tete = el('div', 'adm-tete');
+  const qui = el('div');
+  qui.append(el('strong', null, m.full_name || '(sans nom)'), el('div', 'adm-aide', [m.email, m.phone].filter(Boolean).join(' · ')));
+  const chiens = membres.chiens[m.id];
+  if (chiens && chiens.length) qui.append(el('div', 'adm-aide', `Chien${chiens.length > 1 ? 's' : ''} : ${chiens.join(', ')}`));
+  const puces = el('div', 'adm-puces');
+  puces.append(puce(m.user_type === 'member' ? 'Membre du club' : 'Espace seulement', m.user_type === 'member' ? 'vert' : 'neutre'));
+  if (m.role === 'admin' || m.role === 'educatrice') puces.append(puce(m.role === 'admin' ? 'Admin' : 'Éducatrice', 'ambre'));
+  if (premiumActif(m)) puces.append(puce(`Premium jusqu'au ${fmtDate(m.premium_until)}${m.stripe_subscription_id && !m.premium_cancel_at ? ' (abonnement)' : ''}`, 'vert'));
+  tete.append(qui);
+  c.append(tete, puces, el('p', 'adm-aide', `Compte créé le ${fmtDate(m.created_at)}`));
+
+  const actions = el('div', 'adm-actions');
+  const bDetail = el('button', 'adm-btn adm-btn-clair', membres.ouvert === m.id ? 'Fermer' : 'Détails'); bDetail.type = 'button';
+  bDetail.addEventListener('click', () => { membres.ouvert = membres.ouvert === m.id ? null : m.id; afficherMembres(); });
+  actions.append(bDetail);
+  c.append(actions);
+  if (membres.ouvert === m.id) c.append(detailMembre(m));
+  return c;
+}
+
+function detailMembre(m) {
+  const zone = el('div', 'adm-membre-detail');
+  const info = el('div');
+  zone.append(info);
+  const dire = (t, ok) => message(t, ok ? 'ok' : 'erreur');
+  const d = membres.details[m.id];
+  if (!d) {
+    info.append(el('p', 'adm-aide', 'Chargement…'));
+    appelerMembres('get_member_details', { user_id: m.id })
+      .then((r) => { membres.details[m.id] = r; afficherMembres(); })
+      .catch((e) => { info.replaceChildren(el('p', 'adm-erreur', e.message)); });
+  } else {
+    const p = d.profile || m;
+    const lignes = [
+      ['Adresse', [p.street_address, [p.postal_code, p.city].filter(Boolean).join(' ')].filter(Boolean).join(', ')],
+      ['Facture', p.invoice_method === 'papier' ? 'Papier' : p.invoice_method ? 'Par mail' : ''],
+      ['Droit à l\'image', p.image_rights === true ? 'Oui' : p.image_rights === false ? 'Non' : ''],
+    ].filter(([, v]) => v);
+    const dl = el('dl', 'adm-dl');
+    lignes.forEach(([k, v]) => { const dv = el('div'); dv.append(el('dt', null, k), el('dd', null, v)); dl.append(dv); });
+    info.append(dl);
+    (d.dogs || []).forEach((g) => {
+      const t = [g.name, g.breed, g.birth_year ? `né en ${g.birth_year}` : '', g.chip_number ? `puce ${g.chip_number}` : ''].filter(Boolean).join(' · ');
+      info.append(el('p', 'adm-chien', t));
+    });
+    if (p.admin_notes) info.append(el('p', 'adm-cours-note', p.admin_notes));
+  }
+
+  // Premium offert (accès à la bibliothèque, sans paiement).
+  const f = el('form', 'adm-form');
+  const defaut = new Date(); defaut.setFullYear(defaut.getFullYear() + 1);
+  const jusqu = entree('date', premiumActif(m) ? versChampDate(m.premium_until) : versChampDate(defaut.toISOString()));
+  const bOffrir = el('button', 'adm-btn', premiumActif(m) ? 'Changer la date du premium' : 'Offrir le premium'); bOffrir.type = 'submit';
+  f.append(champ('Premium offert jusqu\'au', jusqu, 'Donne l\'accès aux fiches pratiques et aux articles de fond de l\'espace, sans paiement.'), bOffrir);
+  const abonnementStripe = m.stripe_subscription_id && !m.premium_cancel_at && premiumActif(m);
+  if (abonnementStripe) f.append(el('p', 'adm-aide', 'Attention : cette personne a un abonnement payant en cours. Changer la date ici ne touche pas à son abonnement Stripe.'));
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!jusqu.value) return;
+    bOffrir.disabled = true;
+    try {
+      await appelerMembres('set_premium', { user_id: m.id, premium_until: finDeJournee(jusqu.value) });
+      dire(`Premium de ${m.full_name || m.email} actif jusqu'au ${fmtDate(finDeJournee(jusqu.value))}.`, true);
+      await chargerMembres();
+    } catch (e2) { dire(e2.message, false); bOffrir.disabled = false; }
+  });
+  zone.append(f);
+
+  const actions = el('div', 'adm-actions');
+  if (premiumActif(m) && !abonnementStripe) {
+    const bRetirer = el('button', 'adm-btn adm-btn-clair', 'Retirer le premium'); bRetirer.type = 'button';
+    bRetirer.addEventListener('click', async () => {
+      if (!window.confirm(`Retirer le premium de ${m.full_name || m.email} ? L'accès à la bibliothèque s'arrête tout de suite.`)) return;
+      bRetirer.disabled = true;
+      try { await appelerMembres('set_premium', { user_id: m.id, premium_until: null }); dire('Premium retiré.', true); await chargerMembres(); } catch (e) { dire(e.message, false); bRetirer.disabled = false; }
+    });
+    actions.append(bRetirer);
+  }
+  if (m.role !== 'admin') {
+    const bSuppr = el('button', 'adm-btn adm-btn-clair adm-btn-danger', 'Supprimer le compte'); bSuppr.type = 'button';
+    bSuppr.addEventListener('click', async () => {
+      if (abonnementStripe) { dire('Cette personne a un abonnement payant en cours : résilie-le d\'abord (Stripe), sinon elle continuera d\'être prélevée.', false); return; }
+      const nom = (m.full_name || m.email || '').trim();
+      if (!window.confirm(`Supprimer définitivement le compte de ${nom} ?\n\nSont effacés : son compte et sa connexion, son profil, ses chiens, ses demandes de cours privés et son historique de cotisations dans la base. Les factures du Google Sheets et du Drive ne sont pas touchées.\n\nC'est irréversible.`)) return;
+      const saisi = window.prompt(`Pour confirmer, retape exactement :\n\n${nom}`);
+      if (saisi === null) return;
+      if (saisi.trim() !== nom) { dire('Texte différent : rien n\'a été supprimé.', false); return; }
+      bSuppr.disabled = true;
+      try {
+        await appelerMembres('delete_member', { user_id: m.id });
+        membres.ouvert = null; delete membres.details[m.id];
+        dire(`Compte de ${nom} supprimé.`, true);
+        await chargerMembres();
+      } catch (e) { dire(`Suppression impossible : ${e.message}`, false); bSuppr.disabled = false; }
+    });
+    actions.append(bSuppr);
+  }
+  zone.append(actions);
+  return zone;
 }
 
 verifier();
