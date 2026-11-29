@@ -50,3 +50,28 @@ Sitemap et données structurées (JSON-LD) : aucune mention de l'app.
   comparaison avec la version en ligne (v33).
 - Captures avant et après de l'accueil (haut de page et pied de page) aux
   4 largeurs : `docs/captures/lot6-sans-app/`.
+
+## Lot 7, nettoyage des liens vers l'app (29.11.2026)
+
+Corrigés sur la branche `lot7-nettoyage` (à déployer après validation, en
+vérifiant d'abord que le code déployé n'a pas bougé depuis le dépôt) :
+
+- `trial-reminder` (cron quotidien actif) : résiliation expliquée sur
+  caniplus.ch/espace, bouton « Ouvrir mon espace », promesse premium limitée
+  aux fiches et articles de fond, plus de lien vers l'app.
+- `render-instagram-slides` : la dernière diapo des carrousels affichait
+  « app.caniplus.ch », elle affiche « caniplus.ch ».
+- `stripe-webhook` : pied des mails d'achat, « Mon espace » au lieu de
+  app.caniplus.ch.
+
+Laissés tels quels, car plus aucun parcours ne les appelle (l'app redirige
+tout vers caniplus.ch/espace) ou leur cron est désactivé. Les liens restants
+mènent de toute façon à /espace par la redirection de app.caniplus.ch :
+
+- `weekly-newsletter` (cron désactivé), `cash-payment-reminder` (cron
+  désactivé), `vaccine-reminder` (aucun cron) ;
+- `create-checkout` (le site passe `retour: 'site'`), `pay-coaching-request`,
+  `create-coaching-checkout`, `claim-defi-reward`, `create-product-checkout`
+  (appelés seulement par l'app) ;
+- `send-chat-message`, `editorial-bundle-actions` (notifications push de
+  l'app, que plus personne ne reçoit).

@@ -194,7 +194,7 @@ function buildSlide(opts: {
       display: 'flex', alignSelf: 'flex-start', marginTop: 44,
       background: CYAN, color: '#ffffff', borderRadius: 999,
       padding: '22px 40px', fontFamily: 'Inter', fontWeight: 700, fontSize: 34,
-    }, 'app.caniplus.ch'));
+    }, 'caniplus.ch'));
   }
 
   const footerLeft = logo
