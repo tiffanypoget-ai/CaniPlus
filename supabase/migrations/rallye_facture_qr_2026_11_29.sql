@@ -14,3 +14,7 @@ alter table public.rallye_chiens alter column ruban drop not null;
 alter table public.rallye_inscriptions
   add column if not exists facture_numero text,
   add column if not exists echeance date;
+
+-- Bandeau « Besoin d'espace » (consigne 10 CHF en espèces à l'accueil) :
+-- case indicative par chien dans le formulaire, pour prévoir le stock.
+alter table public.rallye_chiens add column if not exists bandeau boolean not null default false;

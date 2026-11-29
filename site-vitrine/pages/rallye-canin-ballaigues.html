@@ -505,6 +505,10 @@
         <input data-champ="race" type="text" maxlength="80" />
       </div>
     </div>
+    <label class="rallye-case rallye-bandeau">
+      <input type="checkbox" data-champ="bandeau" />
+      <span><span class="ruban-pastille ruban-jaune" aria-hidden="true"></span>Je pense prendre un bandeau « Besoin d'espace » pour ce chien (<span data-consigne>une consigne en espèces</span>, rendue au retour du bandeau, payée à l'accueil). <span class="rallye-facultatif">Facultatif, ça nous aide à en prévoir assez.</span></span>
+    </label>
   </fieldset>
 </template>
 
@@ -610,7 +614,7 @@
     // Consigne du bandeau « Besoin d'espace » en CHF. null tant qu'elle n'est
     // pas fixée : la page dit alors « une consigne en espèces ». Même
     // constante dans supabase/functions/_shared/rallye.ts.
-    var CONSIGNE_BANDEAU_CHF = null;
+    var CONSIGNE_BANDEAU_CHF = 10;
 
     var SUPABASE_URL = 'https://oncbeqnznrqummxmqxbx.supabase.co';
     var SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9uY2JlcW56bnJxdW1teG1xeGJ4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU2NTY1NDAsImV4cCI6MjA5MTIzMjU0MH0.Z9A88Zv1vlmYAd18Ll2ofAZLrnqoqPkhNJ8pDzceKpk';
@@ -647,11 +651,15 @@
     // serveur le refuse s'il ne correspond pas au secret RALLYE_ESSAI_CODE.
     var codeEssai = params.get('essai') || '';
 
-    if (CONSIGNE_BANDEAU_CHF) {
-      document.querySelectorAll('[data-consigne]').forEach(function (el) {
+    // Le modèle des blocs chiens est inclus : chaque nouveau chien a le bon texte.
+    function majConsigne(racine) {
+      if (!CONSIGNE_BANDEAU_CHF) return;
+      racine.querySelectorAll('[data-consigne]').forEach(function (el) {
         el.textContent = 'une consigne de ' + CONSIGNE_BANDEAU_CHF + ' CHF en espèces';
       });
     }
+    majConsigne(document);
+    majConsigne(modele.content);
 
     var maintenant = new Date();
     if (maintenant >= FIN_INSCRIPTIONS) {
@@ -827,6 +835,7 @@
           return {
             nom: bloc.querySelector('[data-champ="nom"]').value.trim(),
             race: bloc.querySelector('[data-champ="race"]').value.trim(),
+            bandeau: bloc.querySelector('[data-champ="bandeau"]').checked,
           };
         }),
         acceptations: acc,

@@ -268,6 +268,14 @@ function afficherRallye() {
     stat('En attente', attente.length, attente.length ? `${chf(aRecevoir)} à recevoir` : null),
   );
 
+  // Bandeaux « Besoin d'espace » souhaités (indicatif, pour le stock).
+  const bandeaux = actives.flatMap((i) => i.rallye_chiens || []).filter((c) => c.bandeau).length;
+  const r = $('rallyeRubans');
+  r.replaceChildren();
+  const s = el('span', 'adm-ruban');
+  s.append(el('span', 'adm-point adm-point-jaune'), document.createTextNode(`Bandeaux « Besoin d'espace » souhaités : ${bandeaux}`));
+  r.append(s, el('span', 'adm-aide', 'Indicatif, hors inscriptions annulées. Consigne de 10 CHF en espèces à l\'accueil.'));
+
   const nbCtrl = ins.filter(aControler).length;
   montrer('rallyeAlerte', nbCtrl > 0);
   if (nbCtrl) $('rallyeAlerte').textContent = `${nbCtrl} facture${nbCtrl > 1 ? 's' : ''} en retard (échéance passée, pas encore payée${nbCtrl > 1 ? 's' : ''}). Contrôle le compte PostFinance et la colonne « Payé le » du fichier.`;
@@ -301,7 +309,8 @@ function afficherRallye() {
     const chiens = el('div', 'adm-chiens');
     (i.rallye_chiens || []).forEach((ch) => {
       const s = el('span', 'adm-chien');
-      s.append(document.createTextNode(`${ch.nom}${ch.race ? ` (${ch.race})` : ''}`));
+      if (ch.bandeau) s.append(el('span', 'adm-point adm-point-jaune'));
+      s.append(document.createTextNode(`${ch.nom}${ch.race ? ` (${ch.race})` : ''}${ch.bandeau ? ' · bandeau' : ''}`));
       chiens.append(s);
     });
     c.append(chiens);
@@ -351,7 +360,7 @@ $('rallyeCsv').addEventListener('click', () => {
     .sort((a, b) => `${a.nom} ${a.prenom}`.localeCompare(`${b.nom} ${b.prenom}`, 'fr'))
     .flatMap((i) => (i.rallye_chiens || []).map((c) => ({
       'N°': i.numero, Nom: i.nom, Prénom: i.prenom, Téléphone: i.telephone,
-      Chien: c.nom, Race: c.race || '', Facture: i.facture_numero || '',
+      Chien: c.nom, Race: c.race || '', Bandeau: c.bandeau ? 'Oui' : '', Facture: i.facture_numero || '',
       Statut: STATUTS[i.statut] || i.statut, Paiement: i.moyen_paiement === 'twint' ? 'TWINT' : 'Facture QR',
       'Montant inscription': Number(i.montant_chf), Parcours: PARCOURS[i.parcours_prevu] || '',
     })));

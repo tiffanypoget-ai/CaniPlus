@@ -39,11 +39,13 @@ export const FIN_VIREMENT = FIN_INSCRIPTIONS;
 export const TEXTE_CLOS = 'Les inscriptions en ligne sont closes. Tu peux encore t\'inscrire sur place le jour du rallye, paiement en espèces.';
 
 // Bandeau jaune « Besoin d'espace », proposé à l'accueil contre une consigne
-// en espèces, rendue au retour du bandeau. Montant pas encore fixé : tant
-// qu'il vaut null, les textes disent « consigne en espèces » sans chiffre.
+// en espèces, rendue au retour du bandeau. 10 CHF (décision du 29.11.2026).
+// À null, les textes diraient « consigne en espèces » sans chiffre.
+// Dans le formulaire, une case par chien « je pense prendre un bandeau » :
+// indicative, pour prévoir le stock. Rien n'est payé en ligne.
 // Même constante dans la page (site-vitrine/pages/rallye-canin-ballaigues.html).
 // La consigne ne passe jamais par le paiement en ligne.
-export const CONSIGNE_BANDEAU_CHF: number | null = null;
+export const CONSIGNE_BANDEAU_CHF: number | null = 10;
 const consigne = () => (CONSIGNE_BANDEAU_CHF ? `une consigne de ${CONSIGNE_BANDEAU_CHF} CHF en espèces` : 'une consigne en espèces');
 export const TEXTE_BANDEAU = () => `Ton chien a besoin d'espace ? Un bandeau jaune « Besoin d'espace », à fixer au harnais ou à la laisse, t'attend à l'accueil. Il est proposé contre ${consigne()}, rendue quand tu le rapportes.`;
 
@@ -132,7 +134,7 @@ export type Inscription = {
   facture_numero?: string | null;
   echeance?: string | null;
 };
-export type Chien = { nom: string; race: string | null; ruban?: 'jaune' | 'bleu' | null };
+export type Chien = { nom: string; race: string | null; ruban?: 'jaune' | 'bleu' | null; bandeau?: boolean | null };
 
 export function esc(s: unknown): string {
   return String(s ?? '')
@@ -245,7 +247,7 @@ const BLOC_CONSIGNES = () => `
 
 function blocRecap(ins: Inscription, chiens: Chien[]): string {
   const lignes = chiens.map((c) =>
-    `<li>${esc(c.nom)}${c.race ? ` (${esc(c.race)})` : ''}</li>`).join('');
+    `<li>${esc(c.nom)}${c.race ? ` (${esc(c.race)})` : ''}${c.bandeau ? ` · bandeau « Besoin d'espace » à prendre à l'accueil (${esc(consigne())})` : ''}</li>`).join('');
   const parcours = ins.parcours_prevu ? PARCOURS[ins.parcours_prevu] ?? '' : '';
   return `
   <div style="border:1px solid #e6e9ec;border-radius:12px;padding:16px 18px;margin:20px 0;font-size:14px;line-height:1.7;">
@@ -302,7 +304,7 @@ export function emailSansFacture(ins: Inscription, chiens: Chien[], erreur: stri
 }
 
 export function emailCopieAdmin(ins: Inscription, chiens: Chien[], contexte: string): { subject: string; html: string } {
-  const lignes = chiens.map((c) => `<li>${esc(c.nom)}${c.race ? ` (${esc(c.race)})` : ''}</li>`).join('');
+  const lignes = chiens.map((c) => `<li>${esc(c.nom)}${c.race ? ` (${esc(c.race)})` : ''}${c.bandeau ? ' · bandeau souhaité' : ''}</li>`).join('');
   const html = [
     H(`Rallye : nouvelle inscription n° ${ins.numero}`),
     P(esc(contexte)),
@@ -325,7 +327,7 @@ export async function chargerInscription(
 ): Promise<{ ins: Inscription; chiens: Chien[] } | null> {
   const { data: ins } = await supabase.from('rallye_inscriptions').select('*').eq('id', id).maybeSingle();
   if (!ins) return null;
-  const { data: chiens } = await supabase.from('rallye_chiens').select('nom, race, ruban').eq('inscription_id', id);
+  const { data: chiens } = await supabase.from('rallye_chiens').select('nom, race, ruban, bandeau').eq('inscription_id', id);
   return { ins: ins as Inscription, chiens: (chiens ?? []) as Chien[] };
 }
 

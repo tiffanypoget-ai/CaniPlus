@@ -74,7 +74,7 @@ function valider(body: Record<string, any>) {
   const chiens: Chien[] = chiensBruts.map((c: any, i: number) => {
     const n = txt(c?.nom, 60);
     if (!n) throw new Refus(`Indique le nom du chien ${i + 1}.`);
-    return { nom: n, race: txt(c?.race, 80) || null };
+    return { nom: n, race: txt(c?.race, 80) || null, bandeau: c?.bandeau === true };
   });
 
   const parcours = body.parcours_prevu ? String(body.parcours_prevu) : null;
@@ -141,7 +141,7 @@ serve(async (req) => {
 
     const { error: chErr } = await supabase
       .from('rallye_chiens')
-      .insert(v.chiens.map((c: Chien) => ({ inscription_id: ins.id, nom: c.nom, race: c.race })));
+      .insert(v.chiens.map((c: Chien) => ({ inscription_id: ins.id, nom: c.nom, race: c.race, bandeau: !!c.bandeau })));
     if (chErr) {
       await supabase.from('rallye_inscriptions').delete().eq('id', ins.id);
       throw chErr;
@@ -149,6 +149,11 @@ serve(async (req) => {
 
     // 2. Ligne dans le fichier : numéro de facture et échéance.
     const nomsChiens = v.chiens.map((c: Chien) => c.nom);
+    const avecBandeau = v.chiens.filter((c: Chien) => c.bandeau).map((c: Chien) => c.nom);
+    const remarque = [
+      essai ? 'Inscription test.' : '',
+      avecBandeau.length ? `Bandeau souhaité : ${avecBandeau.join(', ')}.` : '',
+    ].filter(Boolean).join(' ');
     const url = Deno.env.get('RALLYE_SHEETS_WEBHOOK_URL') ?? '';
     const jeton = Deno.env.get('RALLYE_SHEETS_WEBHOOK_TOKEN') ?? '';
     const fichier = await appelerScript(url, jeton, {
@@ -157,7 +162,7 @@ serve(async (req) => {
       parcours: v.parcours ? PARCOURS[v.parcours] ?? v.parcours : '',
       date: new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Zurich' }),
       montant,
-      ...(essai ? { remarque: 'Inscription test' } : {}),
+      ...(remarque ? { remarque } : {}),
     });
 
     const charge = await chargerInscription(supabase, ins.id);
