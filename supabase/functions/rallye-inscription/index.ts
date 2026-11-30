@@ -19,6 +19,12 @@
 //
 // Appelée depuis le site public avec la clé anon (un JWT valide) : la
 // fonction peut donc rester déployée avec verify_jwt=true.
+//
+// 30.11.2026 (sécurité) : au plus 10 inscriptions par heure depuis une même
+// adresse IP et 5 par heure pour une même adresse email (fonction SQL
+// limiter_appel). Un club qui inscrit plusieurs familles depuis le même
+// ordinateur reste large ; un robot est arrêté avant d'écrire en base ou
+// d'envoyer des mails.
 
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
@@ -46,6 +52,17 @@ function json(payload: unknown, status = 200) {
 }
 
 class Refus extends Error {}
+
+function ipAppelant(req: Request): string {
+  return (req.headers.get('x-forwarded-for') ?? '').split(',')[0].trim()
+    || req.headers.get('cf-connecting-ip') || 'inconnue';
+}
+// deno-lint-ignore no-explicit-any
+async function sousLaLimite(supabase: any, cle: string, max: number, fenetreS: number): Promise<boolean> {
+  const { data, error } = await supabase.rpc('limiter_appel', { p_cle: cle, p_max: max, p_fenetre_s: fenetreS });
+  if (error) { console.error('[limiter_appel]', error.message); return true; } // en panne : on laisse passer
+  return data === true;
+}
 
 const txt = (v: unknown, max: number): string => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 
@@ -117,6 +134,10 @@ serve(async (req) => {
       Deno.env.get('SUPABASE_URL') ?? '',
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
     );
+
+    const trop = 'Trop d\'inscriptions envoyées en peu de temps. Réessaie dans une heure ou écris à info@caniplus.ch.';
+    if (!(await sousLaLimite(supabase, `rallye:ip:${ipAppelant(req)}`, 10, 3600))) throw new Refus(trop);
+    if (!(await sousLaLimite(supabase, `rallye:email:${v.email}`, 5, 3600))) throw new Refus(trop);
 
     // 1. Inscription enregistrée tout de suite, sans attendre le paiement.
     const nb = v.chiens.length;
