@@ -160,6 +160,8 @@
       return Math.round((km - FRANCHISE_KM) * PRIX_KM);
     }
 
+    // Nom de commune venant d'OpenStreetMap (données modifiables par tous) : échappé avant affichage.
+    function esc(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
     var dernierNpa = '';
     function majFrais() {
       var npa = (npaInput.value || '').trim();
@@ -192,13 +194,13 @@
           if ((npaInput.value || '').trim() !== npa) return; // saisie changée entre-temps
           var f = frais(res.km);
           if (f === null) {
-            feeEl.innerHTML = '<strong>' + npa + ' ' + res.ville + '</strong> · ' + res.km
+            feeEl.innerHTML = '<strong>' + npa + ' ' + esc(res.ville) + '</strong> · ' + res.km
                             + ' km par la route. Au-delà de 50 km, Tiffany te fait un devis pour le déplacement.';
           } else if (f === 0) {
-            feeEl.innerHTML = '<strong>' + npa + ' ' + res.ville + '</strong> · ' + res.km
+            feeEl.innerHTML = '<strong>' + npa + ' ' + esc(res.ville) + '</strong> · ' + res.km
                             + ' km · déplacement offert. <strong>Total ' + SEANCE_MIN + ' à ' + SEANCE_MAX + ' CHF</strong> (séance de 1h30 à 2h).';
           } else {
-            feeEl.innerHTML = '<strong>' + npa + ' ' + res.ville + '</strong> · ' + res.km
+            feeEl.innerHTML = '<strong>' + npa + ' ' + esc(res.ville) + '</strong> · ' + res.km
                             + ' km · ' + f + ' CHF de déplacement. <strong>Total ' + (SEANCE_MIN + f) + ' à ' + (SEANCE_MAX + f) + ' CHF</strong> (séance de 1h30 à 2h).';
           }
           feeEl.className = 'book-fee is-ok';
