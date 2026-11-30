@@ -50,6 +50,7 @@
 
       <label for="bookNotes">Ce sur quoi tu veux travailler <span class="book-optional">(facultatif)</span></label>
       <textarea id="bookNotes" name="notes" rows="3" placeholder="Rappel, laisse, réactivité, arrivée d'un chiot…"></textarea>
+      <div class="rallye-pot" aria-hidden="true"><label for="bookSiteWeb">Site web</label><input id="bookSiteWeb" name="site_web" type="text" tabindex="-1" autocomplete="off" /></div>
 
       <button type="submit" class="buy-modal-submit" id="bookSubmit">Envoyer ma demande</button>
       <p class="buy-modal-feedback" id="bookFeedback" role="status" aria-live="polite"></p>
@@ -159,6 +160,8 @@
       return Math.round((km - FRANCHISE_KM) * PRIX_KM);
     }
 
+    // Nom de commune venant d'OpenStreetMap (données modifiables par tous) : échappé avant affichage.
+    function esc(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
     var dernierNpa = '';
     function majFrais() {
       var npa = (npaInput.value || '').trim();
@@ -191,13 +194,13 @@
           if ((npaInput.value || '').trim() !== npa) return; // saisie changée entre-temps
           var f = frais(res.km);
           if (f === null) {
-            feeEl.innerHTML = '<strong>' + npa + ' ' + res.ville + '</strong> · ' + res.km
+            feeEl.innerHTML = '<strong>' + npa + ' ' + esc(res.ville) + '</strong> · ' + res.km
                             + ' km par la route. Au-delà de 50 km, Tiffany te fait un devis pour le déplacement.';
           } else if (f === 0) {
-            feeEl.innerHTML = '<strong>' + npa + ' ' + res.ville + '</strong> · ' + res.km
+            feeEl.innerHTML = '<strong>' + npa + ' ' + esc(res.ville) + '</strong> · ' + res.km
                             + ' km · déplacement offert. <strong>Total ' + SEANCE_MIN + ' à ' + SEANCE_MAX + ' CHF</strong> (séance de 1h30 à 2h).';
           } else {
-            feeEl.innerHTML = '<strong>' + npa + ' ' + res.ville + '</strong> · ' + res.km
+            feeEl.innerHTML = '<strong>' + npa + ' ' + esc(res.ville) + '</strong> · ' + res.km
                             + ' km · ' + f + ' CHF de déplacement. <strong>Total ' + (SEANCE_MIN + f) + ' à ' + (SEANCE_MAX + f) + ' CHF</strong> (séance de 1h30 à 2h).';
           }
           feeEl.className = 'book-fee is-ok';
@@ -319,6 +322,8 @@
           street_address: currentType === 'domicile' ? rue : null,
           postal_code: currentType === 'domicile' ? npa : null,
           notes: (notesEl.value || '').trim() || null,
+          // Champ piège anti-robots (invisible) : rempli = demande ignorée côté serveur.
+          site_web: (document.getElementById('bookSiteWeb') || {}).value || '',
         }),
       })
         .then(function (r) { return r.json(); })

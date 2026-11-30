@@ -34,6 +34,21 @@ function isValidEmail(s: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
 }
 
+// Sécurité (30.11.2026, lot 4) : messages pour le visiteur (Refus) séparés des
+// erreurs internes, qui restent dans les journaux ; limite d'appels par
+// adresse IP (et par email) via la fonction SQL limiter_appel.
+class Refus extends Error {}
+function ipAppelant(req: Request): string {
+  return (req.headers.get('x-forwarded-for') ?? '').split(',')[0].trim()
+    || req.headers.get('cf-connecting-ip') || 'inconnue';
+}
+// deno-lint-ignore no-explicit-any
+async function sousLaLimite(supabase: any, cle: string, max: number, fenetreS: number): Promise<boolean> {
+  const { data, error } = await supabase.rpc('limiter_appel', { p_cle: cle, p_max: max, p_fenetre_s: fenetreS });
+  if (error) { console.error('[limiter_appel]', error.message); return true; } // en panne : on laisse passer
+  return data === true;
+}
+
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
@@ -53,13 +68,17 @@ serve(async (req) => {
     const { email, product_slug, product_id } = await req.json();
 
     if (!email || !isValidEmail(String(email).trim())) {
-      throw new Error('Adresse email invalide.');
+      throw new Refus('Adresse email invalide.');
     }
     if (!product_slug && !product_id) {
-      throw new Error('Produit manquant.');
+      throw new Refus('Produit manquant.');
     }
 
     const cleanEmail = String(email).trim().toLowerCase();
+    if (!(await sousLaLimite(supabase, `achat:ip:${ipAppelant(req)}`, 30, 3600))
+        || !(await sousLaLimite(supabase, `achat:email:${cleanEmail}`, 10, 3600))) {
+      throw new Refus('Trop de tentatives d\'achat en peu de temps. Réessaie dans une heure ou écris à info@caniplus.ch.');
+    }
 
     // ── 1. Récupérer le produit ───────────────────────────────────────────────
     // Les soirées sont ouvertes au paiement invité depuis le 21.08.2026 : le
@@ -71,7 +90,7 @@ serve(async (req) => {
     else query = query.eq('slug', product_slug);
 
     const { data: product, error: productErr } = await query.maybeSingle();
-    if (productErr || !product) throw new Error('Produit introuvable ou non publié.');
+    if (productErr || !product) throw new Refus('Produit introuvable ou non publié.');
 
     const estSoiree = product.category === 'soiree';
     // Coaching visio : achete depuis le site comme un guide, mais sans fichier
@@ -88,16 +107,16 @@ serve(async (req) => {
     // directement, la garde ne peut pas vivre uniquement dans la page.
     if (estSoiree) {
       if (product.event_cancelled) {
-        throw new Error('Cette soirée est annulée, les inscriptions sont closes.');
+        throw new Refus('Cette soirée est annulée, les inscriptions sont closes.');
       }
       if (product.event_date && new Date(product.event_date).getTime() + 3 * 3600 * 1000 < Date.now()) {
-        throw new Error('Cette soirée a déjà eu lieu. Choisis une prochaine date dans le calendrier.');
+        throw new Refus('Cette soirée a déjà eu lieu. Choisis une prochaine date dans le calendrier.');
       }
 
       const { data: places } = await supabase.rpc('soiree_places', { p_slug: product.slug });
       const etat = Array.isArray(places) ? places[0] : places;
       if (etat?.complet) {
-        throw new Error('Cette soirée est complète. Choisis une prochaine date, ou écris-nous à info@caniplus.ch.');
+        throw new Refus('Cette soirée est complète. Choisis une prochaine date, ou écris-nous à info@caniplus.ch.');
       }
 
       // Éviter qu'une même personne paie deux fois la même soirée. Pour un
@@ -111,7 +130,7 @@ serve(async (req) => {
         .eq('guest_email', cleanEmail)
         .limit(1);
       if (dejaInscrit && dejaInscrit.length > 0) {
-        throw new Error('Tu es déjà inscrit·e à cette soirée avec cette adresse. Le lien Zoom est dans ton email de confirmation.');
+        throw new Refus('Tu es déjà inscrit·e à cette soirée avec cette adresse. Le lien Zoom est dans ton email de confirmation.');
       }
     }
 
@@ -131,7 +150,7 @@ serve(async (req) => {
 
     if (insertErr || !newPurchase) {
       console.error('public-product-checkout insert error:', insertErr);
-      throw new Error('Impossible de créer la commande. Réessaie dans un instant.');
+      throw new Refus('Impossible de créer la commande. Réessaie dans un instant.');
     }
 
     const purchaseId = newPurchase.id;
@@ -204,8 +223,10 @@ serve(async (req) => {
   } catch (err) {
     const message = (err as any)?.message ?? String(err) ?? 'Erreur inconnue';
     console.error('public-product-checkout error:', message);
+    // Le visiteur ne voit que nos propres messages ; le détail technique reste dans les journaux.
+    const visible = err instanceof Refus ? message : 'Le paiement n\'a pas pu démarrer. Réessaie dans quelques instants ou écris à info@caniplus.ch.';
     return new Response(
-      JSON.stringify({ error: message }),
+      JSON.stringify({ error: visible }),
       { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
     );
   }

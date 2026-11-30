@@ -1164,6 +1164,8 @@
         if (resultLine)   { map.removeLayer(resultLine);   resultLine   = null; }
       }
 
+      // Nom de commune venant d'OpenStreetMap (données modifiables par tous) : échappé avant affichage.
+      function esc(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
       function showResult(html, isError) {
         resultEl.innerHTML = html;
         resultEl.classList.add('is-visible');
@@ -1267,7 +1269,7 @@
 
             resultMarker = L.circleMarker([place.lat, place.lon], {
               radius: 8, fillColor: '#2babe1', color: 'white', weight: 3, fillOpacity: 1
-            }).addTo(map).bindTooltip(place.name + ' · ' + npa, {
+            }).addTo(map).bindTooltip(esc(place.name) + ' · ' + npa, {
               permanent: true, direction: 'top', offset: [0, -8],
               className: 'zone-tooltip is-main'
             });
@@ -1286,7 +1288,7 @@
 
             showResult(
               '<span class="zone-finder-result-pill ' + info.zone + '">' + info.label + '</span>' +
-              '<strong>' + npa + ' ' + place.name + '</strong>' +
+              '<strong>' + npa + ' ' + esc(place.name) + '</strong>' +
               '<span class="zone-finder-result-price">' + info.totalLabel + '</span>' +
               '<span class="zone-finder-result-breakdown">' + info.breakdown + '</span>' +
               '<span class="zone-finder-result-detail">' + info.detail + '</span>',

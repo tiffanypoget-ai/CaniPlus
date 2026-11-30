@@ -78,9 +78,30 @@ const STYLE_PREFIXES: Record<string, string> = {
   raw: NO_TEXT_RULE,
 };
 
+// Sécurité (30.11.2026) : fonction interne. Seuls editorial-bundle-actions et
+// generate-editorial-cover l'appellent, avec la clé serveur. Avant, la clé
+// publique du site suffisait à passer (n'importe qui pouvait publier ou
+// générer à la place de CaniPlus).
+async function appelServeur(req: Request): Promise<boolean> {
+  const cle = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '').trim();
+  if (!cle) return false;
+  if (cle === (Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '')) return true;
+  try {
+    const r = await fetch(`${Deno.env.get('SUPABASE_URL')}/auth/v1/admin/users?per_page=1`, {
+      headers: { apikey: cle, Authorization: `Bearer ${cle}` },
+    });
+    return r.ok;
+  } catch (_e) {
+    return false;
+  }
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: CORS_HEADERS });
+  }
+  if (!(await appelServeur(req))) {
+    return new Response(JSON.stringify({ error: 'Non autorisé' }), { status: 401, headers: { 'Content-Type': 'application/json' } });
   }
   if (req.method !== 'POST') {
     return jsonResponse({ error: 'Method not allowed' }, 405);

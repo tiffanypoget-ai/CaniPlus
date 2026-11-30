@@ -295,7 +295,8 @@ serve(async (req) => {
     try {
       await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/notify-admin`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        // Clé serveur obligatoire depuis le 30.11.2026 (notify-admin refuse les appels anonymes).
+        headers: { 'content-type': 'application/json', 'Authorization': `Bearer ${Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''}` },
         body: JSON.stringify({
           kind: 'new_member',
           title: `Nouvelle demande d'adhésion — ${adhesion.prenom} ${adhesion.nom}`,

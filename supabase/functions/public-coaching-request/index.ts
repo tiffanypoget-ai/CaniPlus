@@ -123,6 +123,23 @@ async function kmDepuisBallaigues(npa: string): Promise<{ km: number; ville: str
   }
 }
 
+// Sécurité (30.11.2026, lot 4) : messages pour le visiteur (Refus) séparés des
+// erreurs internes, qui restent dans les journaux ; limite d'appels par
+// adresse IP (et par email) via la fonction SQL limiter_appel.
+class Refus extends Error {}
+// Échappement HTML : le mail d'accusé de réception reprend ce que le visiteur a tapé.
+const esc = (v: unknown) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+function ipAppelant(req: Request): string {
+  return (req.headers.get('x-forwarded-for') ?? '').split(',')[0].trim()
+    || req.headers.get('cf-connecting-ip') || 'inconnue';
+}
+// deno-lint-ignore no-explicit-any
+async function sousLaLimite(supabase: any, cle: string, max: number, fenetreS: number): Promise<boolean> {
+  const { data, error } = await supabase.rpc('limiter_appel', { p_cle: cle, p_max: max, p_fenetre_s: fenetreS });
+  if (error) { console.error('[limiter_appel]', error.message); return true; } // en panne : on laisse passer
+  return data === true;
+}
+
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
@@ -134,21 +151,30 @@ serve(async (req) => {
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
     );
 
-    const { type, slots, name, dog_name, email, phone, postal_code, street_address, notes } = await req.json();
+    const { type, slots, name, dog_name, email, phone, postal_code, street_address, notes, site_web } = await req.json();
+    // Champ piège (invisible pour un humain) : un robot le remplit. On répond
+    // comme si tout allait bien, sans rien enregistrer ni envoyer.
+    if (String(site_web ?? '').trim() !== '') {
+      return new Response(JSON.stringify({ request_id: crypto.randomUUID(), sur_devis: true }),
+        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+    }
+    if (!(await sousLaLimite(supabase, `coaching:ip:${ipAppelant(req)}`, 10, 3600))) {
+      throw new Refus('Trop de demandes envoyées depuis cette connexion. Réessaie dans une heure ou écris à info@caniplus.ch.');
+    }
 
     // ── 1. Validation ────────────────────────────────────────────────────────
     const estVisio = type === 'visio';
     if (type !== 'visio' && type !== 'domicile') {
-      throw new Error('Type de séance inconnu.');
+      throw new Refus('Type de séance inconnu.');
     }
     if (!email || !isValidEmail(String(email).trim())) {
-      throw new Error('Adresse email invalide.');
+      throw new Refus('Adresse email invalide.');
     }
     if (!phone || String(phone).replace(/\D/g, '').length < 9) {
-      throw new Error('Numéro de téléphone invalide.');
+      throw new Refus('Numéro de téléphone invalide.');
     }
     if (!name || String(name).trim().length < 2) {
-      throw new Error('Merci d\'indiquer ton nom.');
+      throw new Refus('Merci d\'indiquer ton nom.');
     }
 
     // Créneaux : date + heure de début + heure de fin, dans le futur.
@@ -160,14 +186,14 @@ serve(async (req) => {
       .map((s: any) => ({ date: String(s.date), start: String(s.start), end: String(s.end) }));
 
     if (!propositions.length) {
-      throw new Error('Propose au moins un créneau.');
+      throw new Refus('Propose au moins un créneau.');
     }
     const aujourdHui = new Date().toISOString().slice(0, 10);
     if (propositions.some((s) => s.date < aujourdHui)) {
-      throw new Error('Un des créneaux proposés est déjà passé.');
+      throw new Refus('Un des créneaux proposés est déjà passé.');
     }
     if (propositions.some((s) => s.end <= s.start)) {
-      throw new Error('Un créneau se termine avant de commencer.');
+      throw new Refus('Un créneau se termine avant de commencer.');
     }
 
     const cleanEmail = String(email).trim().toLowerCase();
@@ -199,7 +225,7 @@ serve(async (req) => {
       .gte('created_at', depuis24h);
 
     if ((dejaEnvoyees ?? 0) >= 3) {
-      throw new Error(
+      throw new Refus(
         'Tu as déjà envoyé plusieurs demandes aujourd\'hui. '
         + 'Tiffany les a bien reçues et te répond au plus vite. '
         + 'Pour un besoin urgent, écris directement à info@caniplus.ch.',
@@ -216,7 +242,7 @@ serve(async (req) => {
     if (!estVisio) {
       npa = String(postal_code ?? '').trim();
       if (!/^\d{4}$/.test(npa)) {
-        throw new Error('Indique un code postal suisse à 4 chiffres.');
+        throw new Refus('Indique un code postal suisse à 4 chiffres.');
       }
       const trajet = await kmDepuisBallaigues(npa);
       if (trajet) {
@@ -265,7 +291,7 @@ serve(async (req) => {
 
     if (insertErr || !demande) {
       console.error('[public-coaching-request] insert error:', insertErr);
-      throw new Error('Impossible d\'enregistrer la demande. Réessaie dans un instant.');
+      throw new Refus('Impossible d\'enregistrer la demande. Réessaie dans un instant.');
     }
 
     // ── 4. Notification à Tiffany ────────────────────────────────────────────
@@ -325,7 +351,7 @@ serve(async (req) => {
         console.error('[public-coaching-request] BREVO_API_KEY manquante');
       } else {
         const listeHtml = propositions
-          .map((s) => `<li>${s.date} de ${s.start} à ${s.end}</li>`)
+          .map((s) => `<li>${esc(s.date)} de ${esc(s.start)} à ${esc(s.end)}</li>`)
           .join('');
         const ligneFrais = estVisio
           ? 'La séance se fait en visio, sans frais de déplacement.'
@@ -348,8 +374,8 @@ serve(async (req) => {
         <tr><td style="padding:8px 32px 0;">
           <h1 style="font-size:24px;margin:0 0 14px;color:#1f1f20;">Ta demande est bien arrivée</h1>
           <p style="font-size:15px;line-height:1.7;margin:0 0 18px;color:#3d3d3d;">
-            Bonjour ${cleanName},<br/>
-            Tiffany te contacte sur WhatsApp au <strong>${cleanPhone}</strong> pour fixer le créneau,
+            Bonjour ${esc(cleanName)},<br/>
+            Tiffany te contacte sur WhatsApp au <strong>${esc(cleanPhone)}</strong> pour fixer le créneau,
             en général sous 48 heures.
           </p>
           <p style="font-size:15px;line-height:1.7;margin:0 0 8px;color:#3d3d3d;">
@@ -358,8 +384,8 @@ serve(async (req) => {
           <ul style="font-size:15px;line-height:1.8;margin:0 0 18px 20px;color:#3d3d3d;padding:0;">${listeHtml}</ul>
           <p style="font-size:15px;line-height:1.7;margin:0 0 18px;color:#3d3d3d;">
             ${estVisio
-              ? `Coaching en visio${cleanDog ? ' pour ' + cleanDog : ''} · une heure · ${PRIX_HEURE_CHF} CHF.`
-              : `Cours privé à domicile${cleanDog ? ' pour ' + cleanDog : ''} · séance de 1h30 à 2h · ${PRIX_HEURE_CHF} CHF de l'heure, soit ${DUREE_MIN_H * PRIX_HEURE_CHF} à ${DUREE_MAX_H * PRIX_HEURE_CHF} CHF.`}<br/>
+              ? `Coaching en visio${cleanDog ? ' pour ' + esc(cleanDog) : ''} · une heure · ${PRIX_HEURE_CHF} CHF.`
+              : `Cours privé à domicile${cleanDog ? ' pour ' + esc(cleanDog) : ''} · séance de 1h30 à 2h · ${PRIX_HEURE_CHF} CHF de l'heure, soit ${DUREE_MIN_H * PRIX_HEURE_CHF} à ${DUREE_MAX_H * PRIX_HEURE_CHF} CHF.`}<br/>
             ${ligneFrais}
           </p>
           <p style="font-size:15px;line-height:1.7;margin:0 0 18px;color:#3d3d3d;">
@@ -416,8 +442,10 @@ serve(async (req) => {
   } catch (err) {
     const message = (err as any)?.message ?? String(err) ?? 'Erreur inconnue';
     console.error('public-coaching-request error:', message);
+    // Le visiteur ne voit que nos propres messages ; le détail technique reste dans les journaux.
+    const visible = err instanceof Refus ? message : 'Ta demande n\'a pas pu être envoyée. Réessaie dans quelques instants ou écris à info@caniplus.ch.';
     return new Response(
-      JSON.stringify({ error: message }),
+      JSON.stringify({ error: visible }),
       { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
     );
   }
