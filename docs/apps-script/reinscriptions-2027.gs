@@ -132,12 +132,13 @@ function doPost(e) {
       numero, d.prenom + ' ' + d.nom, listeChiens, montant, papier ? 'Poste' : 'Mail : ' + d.email,
     ]]);
     // Statut : « Payé » dès que « Payé le » (F) est rempli, « En retard » après
-    // l'échéance de CETTE facture. On écrit toujours la formule complète avec
-    // les séparateurs anglais (setFormula les attend, quelle que soit la
-    // langue du fichier). Corrigé le 30.11.2026 : recopier la formule voisine
-    // mélangeait « ; » et « , » et donnait #ERROR! (facture C2027-033).
-    const dateEch = 'DATE(' + Utilities.formatDate(echeance, tz, 'yyyy,M,d') + ')';
-    paie.getRange(lp, 7).setFormula('=IF(F' + lp + '<>"","Payé",IF(TODAY()>' + dateEch + ',"En retard","En attente"))');
+    // l'échéance de CETTE facture. On écrit toujours la formule complète. Le
+    // fichier est en français (fr_FR) : Google y attend des points-virgules
+    // entre les arguments, même via setFormula. Corrigé le 30.11.2026 :
+    // recopier la formule voisine mélangeait « ; » et « , » et donnait
+    // #ERROR! (facture C2027-033).
+    const dateEch = 'DATE(' + Utilities.formatDate(echeance, tz, 'yyyy;M;d') + ')';
+    paie.getRange(lp, 7).setFormula('=IF(F' + lp + '<>"";"Payé";IF(TODAY()>' + dateEch + ';"En retard";"En attente"))');
 
     return json({ ok: true, statut: 'ajoute', ligne, ligneFacture: lp, facture: numero, montant, echeance: echTxt });
   } catch (err) {

@@ -86,9 +86,11 @@ function doPost(e) {
     feuille.getRange(ligne, 2).setNumberFormat('dd.MM.yyyy');
     feuille.getRange(ligne, 11).setNumberFormat('dd.MM.yyyy');
     // Statut : « Payé » dès que « Payé le » (L) est rempli, « En retard » après
-    // l'échéance (K). Séparateurs anglais : setFormula les attend toujours.
+    // l'échéance (K). Le fichier est en français (fr_FR) : Google y attend des
+    // points-virgules entre les arguments, même via setFormula (constaté le
+    // 30.11.2026, les virgules donnaient #ERROR!).
     feuille.getRange(ligne, 13).setFormula(
-      '=IF(L' + ligne + '<>"","Payé",IF(TODAY()>K' + ligne + ',"En retard","En attente"))');
+      '=IF(L' + ligne + '<>"";"Payé";IF(TODAY()>K' + ligne + ';"En retard";"En attente"))');
     if (d.remarque) feuille.getRange(ligne, 14).setValue(String(d.remarque));
 
     return json({ ok: true, statut: 'ajoute', ligne, facture: numero, montant, echeance: echTxt });
