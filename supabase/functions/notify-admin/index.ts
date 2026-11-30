@@ -5,8 +5,13 @@
 //   2. Push web : envoie un push aux admins abonnes via web-push
 //   3. Email : envoie un email transactionnel via Brevo SMTP API a info@caniplus.ch
 //
-// Auth : Bearer service role (appel par d'autres edge functions ou pg_cron)
-//        OU admin_password (test manuel).
+// Auth (30.11.2026, sécurité lot 1) : uniquement une clé serveur, en
+// Authorization: Bearer. Reconnue si c'est la clé service de l'environnement,
+// le CRON_SECRET, ou toute clé qui a les droits admin du projet (ancien format
+// JWT ou nouvelle clé secrète). Plus de mot de passe admin, plus de liste de
+// messages acceptés sans vérification : n'importe qui pouvait envoyer de
+// fausses notifications (« paiement reçu »…) dans la boîte de Tiffany.
+// kind 'ping' : vérifie l'accès sans rien envoyer.
 //
 // Body :
 //   {
@@ -55,6 +60,9 @@ function ok(payload: unknown, status = 200) {
   });
 }
 function fail(message: string, status = 400) { return ok({ error: message }, status); }
+// Les titres reprennent des noms saisis par des visiteurs (adhésion, demande de
+// cours) : on les échappe avant de les mettre dans le mail HTML.
+const esc = (v: unknown) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 async function sendInApp(supabase: any, kind: string, title: string, body: string | null, metadata: any) {
   const { data, error } = await supabase
@@ -113,9 +121,9 @@ async function sendEmail(kind: string, title: string, body: string | null, metad
   const apiKey = Deno.env.get('BREVO_API_KEY') ?? '';
   if (!apiKey) return { ok: false, error: 'BREVO_API_KEY manquante' };
 
-  const subject = `[CaniPlus admin] ${title}`;
+  const subject = `[CaniPlus admin] ${String(title).replace(/[\r\n]+/g, ' ')}`;
   const metaHtml = metadata && Object.keys(metadata).length > 0
-    ? `<details style="margin-top:18px;"><summary style="cursor:pointer;color:#6b7280;font-size:13px;">Détails techniques</summary><pre style="background:#f4f6f8;padding:12px;border-radius:8px;font-size:12px;overflow:auto;">${JSON.stringify(metadata, null, 2)}</pre></details>`
+    ? `<details style="margin-top:18px;"><summary style="cursor:pointer;color:#6b7280;font-size:13px;">Détails techniques</summary><pre style="background:#f4f6f8;padding:12px;border-radius:8px;font-size:12px;overflow:auto;">${esc(JSON.stringify(metadata, null, 2))}</pre></details>`
     : '';
 
   const html = `<!DOCTYPE html>
@@ -126,11 +134,11 @@ async function sendEmail(kind: string, title: string, body: string | null, metad
     <table role="presentation" width="600" cellspacing="0" cellpadding="0" style="width:100%;max-width:600px;background:#FFFFFF;border-radius:16px;overflow:hidden;">
       <tr><td style="padding:24px 32px;background:#1F1F20;">
         <p style="margin:0;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#2BABE1;font-weight:600;">CaniPlus &middot; Admin</p>
-        <p style="margin:4px 0 0 0;font-size:13px;color:rgba(255,255,255,0.7);">${kind}</p>
+        <p style="margin:4px 0 0 0;font-size:13px;color:rgba(255,255,255,0.7);">${esc(kind)}</p>
       </td></tr>
       <tr><td style="padding:32px;">
-        <h2 style="margin:0 0 12px 0;font-family:'Playfair Display',Georgia,serif;font-size:22px;color:#1F1F20;font-weight:600;">${title}</h2>
-        ${body ? `<p style="margin:0;font-size:15px;line-height:1.6;color:#374151;">${body}</p>` : ''}
+        <h2 style="margin:0 0 12px 0;font-family:'Playfair Display',Georgia,serif;font-size:22px;color:#1F1F20;font-weight:600;">${esc(title)}</h2>
+        ${body ? `<p style="margin:0;font-size:15px;line-height:1.6;color:#374151;">${esc(body)}</p>` : ''}
         ${metaHtml}
         <div style="margin-top:24px;">
           <a href="${lienAdmin(kind)}" style="display:inline-block;background:#2BABE1;color:#FFFFFF;padding:12px 22px;border-radius:10px;text-decoration:none;font-weight:600;font-size:14px;">Ouvrir l'admin</a>
@@ -163,48 +171,37 @@ async function sendEmail(kind: string, title: string, body: string | null, metad
   return { ok: true, messageId: j?.messageId };
 }
 
+// Clé serveur : comparaison directe d'abord, puis, si le format diffère (ancien
+// JWT service_role ou nouvelle clé secrète), on demande une opération réservée
+// aux clés admin. La clé publique (anon) échoue toujours ici.
+async function cleServeur(bearer: string): Promise<boolean> {
+  if (!bearer) return false;
+  const service = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
+  const cron = Deno.env.get('CRON_SECRET') ?? '';
+  if ((service && bearer === service) || (cron && bearer === cron)) return true;
+  try {
+    const c = createClient(Deno.env.get('SUPABASE_URL') ?? '', bearer, { auth: { persistSession: false } });
+    const { error } = await c.auth.admin.listUsers({ page: 1, perPage: 1 });
+    return !error;
+  } catch (_e) {
+    return false;
+  }
+}
+
 serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
 
-  // Auth : 3 modes
-  // 1. Bearer service role (appel par d'autres edge functions ou pg_cron)
-  // 2. admin_password dans le body (test manuel)
-  // 3. Aucune auth (pour les kinds declenches par les utilisateurs eux-memes :
-  //    nouvelle inscription, demande de cours prive, annulation cours)
-  //    - le user agit sur ses propres donnees, pas de risque d'usurpation grave
-  //    - on filtre par kind pour eviter qu'on puisse spam des publish_reminder etc.
   const authHeader = req.headers.get('Authorization') ?? '';
-  const expectedServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
-  const expectedAdmin = Deno.env.get('ADMIN_PASSWORD') ?? '';
-  let authorized = authHeader === `Bearer ${expectedServiceKey}`;
-
+  const bearer = authHeader.replace(/^Bearer\s+/i, '').trim();
   let body: any = {};
   try { body = await req.json(); } catch {}
-  const { admin_password, kind, title, body: msgBody, metadata, channels } = body ?? {};
-  if (!authorized && admin_password && admin_password === expectedAdmin) authorized = true;
+  const { kind, title, body: msgBody, metadata, channels } = body ?? {};
 
-  // Whitelist des kinds qui peuvent etre declenches sans auth privilegee.
-  // - new_member, private_request, course_canceled : actions utilisateur sur ses
-  //   propres donnees (signup, demande, annulation)
-  // - payment_received, premium_canceled, newsletter_signup, publish_reminder :
-  //   declenches par stripe-webhook, cancel-subscription, newsletter-subscribe et
-  //   le cron editorial. L'auth Bearer service_role echouait silencieusement
-  //   (mismatch entre le format JWT legacy et la nouvelle secret_key Supabase),
-  //   ce qui empechait Tiffany de recevoir les notifs paiement et premium.
-  //   Ces kinds sont tous declenches par des events internes (webhooks signes,
-  //   crons authentifies) et le payload est limite, donc safe.
-  //   soiree_fiche_manquante suit la meme logique : il est declenche par
-  //   soiree-emails, appele par le cron horaire. On le met ici pour la meme
-  //   raison que payment_received — le Bearer service_role peut echouer sur un
-  //   mismatch de format de cle, et l'alerte doit partir quand meme.
-  const userEventKinds = [
-    'new_member', 'private_request', 'course_canceled',
-    'payment_received', 'premium_canceled', 'newsletter_signup', 'publish_reminder',
-    'soiree_fiche_manquante',
-  ];
-  if (!authorized && userEventKinds.includes(kind)) authorized = true;
-
-  if (!authorized) return fail('Non autorise', 401);
+  if (!(await cleServeur(bearer))) {
+    console.warn(`[notify-admin] appel refusé (kind=${String(kind ?? '').slice(0, 40)})`);
+    return fail('Non autorise', 401);
+  }
+  if (kind === 'ping') return ok({ ok: true, ping: true });
 
   if (!kind || !title) return fail('kind et title requis');
 
@@ -217,7 +214,7 @@ serve(async (req) => {
 
   const supabase = createClient(
     Deno.env.get('SUPABASE_URL') ?? '',
-    expectedServiceKey,
+    Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
   );
 
   // Par defaut, on envoie sur les 3 canaux
