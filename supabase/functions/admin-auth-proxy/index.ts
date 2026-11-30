@@ -19,6 +19,9 @@
 // v21 (30.11.2026) : set_user_type (membre du club / externe), onglet Membres.
 // v22 (30.11.2026) : set_member_until (fin d'adhésion programmée, appliquée
 // chaque nuit par le cron fin-adhesion-quotidienne).
+// v23 (30.11.2026, sécurité lot 2) : CORS limité à caniplus.ch, actions de
+// test debug_* d'admin-query bloquées, cible set-admin-chat-status retirée
+// (chat fermé).
 
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
@@ -37,7 +40,6 @@ const STANDARD_TARGETS = new Set([
 ]);
 // Cibles au format plat { admin_password, ...payload }
 const FLAT_TARGETS = new Set([
-  'set-admin-chat-status',
   'refund-coaching-request',
   'editorial-proposals-list',
   'editorial-stats',
@@ -52,7 +54,18 @@ function json(payload: unknown, status = 200) {
   });
 }
 
+// CORS : seul le site appelle ce proxy (caniplus.ch/admin).
+const ORIGINES = ['https://caniplus.ch', 'https://www.caniplus.ch'];
+
 serve(async (req) => {
+  const origine = req.headers.get('Origin') ?? '';
+  const reponse = await traiter(req);
+  reponse.headers.set('Access-Control-Allow-Origin', ORIGINES.includes(origine) ? origine : ORIGINES[0]);
+  reponse.headers.set('Vary', 'Origin');
+  return reponse;
+});
+
+async function traiter(req: Request): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
 
   try {
@@ -63,6 +76,11 @@ serve(async (req) => {
 
     if (!STANDARD_TARGETS.has(target) && !FLAT_TARGETS.has(target)) {
       return json({ error: 'Cible inconnue' }, 400);
+    }
+    // Actions de test d'admin-query (simulation de paiement, doublons) : jamais
+    // depuis l'admin en production.
+    if (typeof action === 'string' && action.startsWith('debug_')) {
+      return json({ error: 'Action inconnue' }, 400);
     }
 
     const supabase = createClient(
@@ -370,4 +388,4 @@ serve(async (req) => {
   } catch (err) {
     return json({ error: err instanceof Error ? err.message : 'Erreur inconnue' });
   }
-});
+}
