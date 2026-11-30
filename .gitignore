@@ -36,3 +36,11 @@ cleanup-repo.ps1
 # Cache local de la CLI Supabase : regenere a chaque commande, aucun interet
 # a le versionner (il creait un diff parasite des qu on lance un supabase ...).
 supabase/.temp/
+
+# Contenu payant : jamais dans ce dépôt public (retiré le 30.11.2026).
+# Originaux : Google Drive (dossiers des guides, brochures, fiches) et
+# stockage privé Supabase (digital-products, fiches-pratiques).
+guides-payants/
+brochures/
+supabase/fiches_premium.sql
+contenu/*/ressource-premium-app.md
