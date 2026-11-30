@@ -12,17 +12,34 @@
 // generate-editorial-bundle) qui décide s'il les cite ou pas selon la
 // pertinence du thème. Pas obligatoire pour les sujets légers.
 //
-// Auth : admin_password OU appelé en interne via service role
-//        (par les autres edge functions).
+// Auth (30.11.2026, sécurité) : uniquement les appels internes avec une clé
+// serveur en Authorization: Bearer (propose-editorial-themes et
+// generate-editorial-bundle). Avant, n'importe quel « Bearer » passait, et
+// le mot de passe admin partagé aussi.
 //
 // Variables d'environnement :
 //   SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY (auto)
-//   ADMIN_PASSWORD
 //   PUBMED_API_KEY (optionnel — augmente la limite de 3/s à 10/s)
 //   SEMANTIC_SCHOLAR_API_KEY (optionnel — non requis pour la lecture publique)
 // -----------------------------------------------------------------------------
 
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+
+// Clé serveur : comparaison directe, sinon opération réservée aux clés admin
+// (ancien format JWT ou nouvelle clé secrète). La clé publique échoue.
+async function cleServeur(bearer: string): Promise<boolean> {
+  if (!bearer) return false;
+  const service = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
+  if (service && bearer === service) return true;
+  try {
+    const c = createClient(Deno.env.get('SUPABASE_URL') ?? '', bearer, { auth: { persistSession: false } });
+    const { error } = await c.auth.admin.listUsers({ page: 1, perPage: 1 });
+    return !error;
+  } catch (_e) {
+    return false;
+  }
+}
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -254,19 +271,12 @@ serve(async (req) => {
     const body = await req.json().catch(() => ({} as any));
     const {
       theme,
-      admin_password,
-      service_role_call,
       max_results = 5,
       english_query: forcedEnQuery,
     } = body ?? {};
 
-    // Auth : soit admin_password, soit appel interne authentifié
-    // (le bearer service_role est vérifié par Supabase Functions en amont).
-    const expectedAdmin = Deno.env.get('ADMIN_PASSWORD') ?? '';
-    const auth = req.headers.get('authorization') ?? '';
-    const isServiceCall = service_role_call === true && auth.startsWith('Bearer ');
-    const isAdmin = !!admin_password && admin_password === expectedAdmin;
-    if (!isServiceCall && !isAdmin) {
+    const bearer = (req.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '').trim();
+    if (!(await cleServeur(bearer))) {
       return fail('Authentification requise.', 401);
     }
 
@@ -294,6 +304,7 @@ serve(async (req) => {
     });
 
   } catch (e) {
-    return fail(`Erreur serveur : ${(e as Error).message}`, 500);
+    console.error('[fetch-scientific-sources]', (e as Error).message);
+    return fail('Erreur serveur.', 500);
   }
 });
