@@ -1,37 +1,12 @@
 {
-  "name": "caniplus-pwa",
-  "version": "1.0.0",
+  "name": "caniplus-app-eteinte",
+  "version": "2.0.0",
   "private": true,
-  "dependencies": {
-    "@supabase/supabase-js": "^2.39.0",
-    "react": "^18.2.0",
-    "react-dom": "^18.2.0",
-    "react-scripts": "5.0.1"
-  },
+  "description": "app.caniplus.ch est fermée depuis le 30.11.2026 : tout redirige vers caniplus.ch. Ce projet ne sert plus que les redirections (vercel.json) et le service worker qui désinstalle l'ancienne app des téléphones (public/service-worker.js).",
   "scripts": {
-    "start": "vite",
-    "dev": "vite",
-    "build": "vite build && node scripts/stamp-sw.js",
-    "preview": "vite preview",
-    "test": "react-scripts test"
+    "build": "node -e \"const fs=require('fs');fs.rmSync('build',{recursive:true,force:true});fs.cpSync('public','build',{recursive:true})\""
   },
   "engines": {
     "node": ">=18"
-  },
-  "browserslist": {
-    "production": [
-      ">0.2%",
-      "not dead",
-      "not op_mini all"
-    ],
-    "development": [
-      "last 1 chrome version",
-      "last 1 firefox version",
-      "last 1 safari version"
-    ]
-  },
-  "devDependencies": {
-    "@vitejs/plugin-react": "^4.3.0",
-    "vite": "^5.4.0"
   }
 }
