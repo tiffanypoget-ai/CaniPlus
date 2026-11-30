@@ -143,8 +143,15 @@
     <!-- Contenu (bundles éditoriaux) -->
     <!-- Membres -->
     <div class="adm-panneau" id="ongletMembres" hidden>
-      <p class="adm-aide adm-intro">Tous les comptes du site (membres du club et clientes de l'espace). Retrouve une personne, offre-lui le premium ou supprime son compte.</p>
-      <input type="search" id="membresRecherche" class="adm-recherche" placeholder="Nom, email, téléphone ou chien" aria-label="Rechercher un membre" />
+      <p class="adm-aide adm-intro">Tous les comptes du site (membres du club et clientes de l'espace). Retrouve une personne, change son statut, offre-lui le premium ou supprime son compte : tout se trouve dans « Détails ».</p>
+      <div class="adm-membres-outils">
+        <input type="search" id="membresRecherche" class="adm-recherche" placeholder="Nom, email, téléphone ou chien" aria-label="Rechercher un membre" />
+        <select id="membresFiltre" class="adm-recherche" aria-label="Filtrer par statut">
+          <option value="">Tous les comptes</option>
+          <option value="member">Membres du club</option>
+          <option value="external">Externes</option>
+        </select>
+      </div>
       <div id="membresListe"></div>
     </div>
 

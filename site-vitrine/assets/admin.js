@@ -1834,15 +1834,17 @@ function sansAccent(t) { return String(t || '').toLowerCase().normalize('NFD').r
 function afficherMembres() {
   const zone = $('membresListe');
   const q = sansAccent($('membresRecherche').value.trim());
-  const liste = membres.liste.filter((m) => !q || sansAccent([m.full_name, m.email, m.phone, (membres.chiens[m.id] || []).join(' ')].join(' ')).includes(q));
+  const filtre = $('membresFiltre').value;
+  const liste = membres.liste.filter((m) => !filtre || (filtre === 'member' ? m.user_type === 'member' : m.user_type !== 'member')).filter((m) => !q || sansAccent([m.full_name, m.email, m.phone, (membres.chiens[m.id] || []).join(' ')].join(' ')).includes(q));
   zone.replaceChildren();
   const nbMembres = membres.liste.filter((m) => m.user_type === 'member').length;
   const nbPremium = membres.liste.filter(premiumActif).length;
-  zone.append(el('p', 'adm-aide', `${membres.liste.length} compte${membres.liste.length > 1 ? 's' : ''}, dont ${nbMembres} membre${nbMembres > 1 ? 's' : ''} du club et ${nbPremium} avec le premium actif.${q ? ` ${liste.length} résultat${liste.length > 1 ? 's' : ''}.` : ''}`));
-  liste.slice(0, q ? 200 : 60).forEach((m) => zone.append(carteMembre(m)));
+  zone.append(el('p', 'adm-aide', `${membres.liste.length} compte${membres.liste.length > 1 ? 's' : ''}, dont ${nbMembres} membre${nbMembres > 1 ? 's' : ''} du club et ${nbPremium} avec le premium actif.${q || filtre ? ` ${liste.length} résultat${liste.length > 1 ? 's' : ''}.` : ''}`));
+  liste.slice(0, q || filtre ? 200 : 60).forEach((m) => zone.append(carteMembre(m)));
   if (!q && liste.length > 60) zone.append(el('p', 'adm-aide', 'Les 60 comptes les plus récents sont affichés. Utilise la recherche pour les autres.'));
 }
 $('membresRecherche').addEventListener('input', () => afficherMembres());
+$('membresFiltre').addEventListener('change', () => afficherMembres());
 
 function carteMembre(m) {
   const c = el('div', 'adm-carte adm-membre');
@@ -1852,7 +1854,7 @@ function carteMembre(m) {
   const chiens = membres.chiens[m.id];
   if (chiens && chiens.length) qui.append(el('div', 'adm-aide', `Chien${chiens.length > 1 ? 's' : ''} : ${chiens.join(', ')}`));
   const puces = el('div', 'adm-puces');
-  puces.append(puce(m.user_type === 'member' ? 'Membre du club' : 'Espace seulement', m.user_type === 'member' ? 'vert' : 'neutre'));
+  puces.append(puce(m.user_type === 'member' ? 'Membre du club' : 'Externe', m.user_type === 'member' ? 'vert' : 'neutre'));
   if (m.role === 'admin' || m.role === 'educatrice') puces.append(puce(m.role === 'admin' ? 'Admin' : 'Éducatrice', 'ambre'));
   if (premiumActif(m)) puces.append(puce(`Premium jusqu'au ${fmtDate(m.premium_until)}${m.stripe_subscription_id && !m.premium_cancel_at ? ' (abonnement)' : ''}`, 'vert'));
   tete.append(qui);
@@ -1894,6 +1896,27 @@ function detailMembre(m) {
     });
     if (p.admin_notes) info.append(el('p', 'adm-cours-note', p.admin_notes));
   }
+
+  // Statut : membre du club (cotisation) ou externe (espace seulement).
+  const fs = el('form', 'adm-form');
+  const choix = document.createElement('select');
+  [['member', 'Membre du club'], ['external', 'Externe (espace seulement)']].forEach(([v, t]) => {
+    const o = document.createElement('option'); o.value = v; o.textContent = t; choix.append(o);
+  });
+  choix.value = m.user_type === 'member' ? 'member' : 'external';
+  const bStatut = el('button', 'adm-btn adm-btn-clair', 'Enregistrer le statut'); bStatut.type = 'submit';
+  fs.append(champ('Statut', choix, 'Ça ne change que l\'étiquette et les listes : ni facture, ni premium, ni mail envoyé.'), bStatut);
+  fs.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (choix.value === (m.user_type === 'member' ? 'member' : 'external')) { dire('Le statut est déjà celui-là.', true); return; }
+    bStatut.disabled = true;
+    try {
+      await appelerMembres('set_user_type', { user_id: m.id, user_type: choix.value });
+      dire(`${m.full_name || m.email} est maintenant ${choix.value === 'member' ? 'membre du club' : 'externe'}.`, true);
+      await chargerMembres();
+    } catch (e2) { dire(e2.message, false); bStatut.disabled = false; }
+  });
+  zone.append(fs);
 
   // Premium offert (accès à la bibliothèque, sans paiement).
   const f = el('form', 'adm-form');

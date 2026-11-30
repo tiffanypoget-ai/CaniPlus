@@ -16,6 +16,7 @@
 // v12 (16.08.2026) : cibles generate-editorial-cover et render-instagram-slides,
 // pour les boutons « Régénérer la couverture » et « Re-rendre les slides » de
 // l'éditeur de bundle.
+// v21 (30.11.2026) : set_user_type (membre du club / externe), onglet Membres.
 
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
@@ -298,6 +299,26 @@ serve(async (req) => {
         .update({ role })
         .eq('id', user_id)
         .select('id, role')
+        .single();
+      if (error) return json({ error: error.message });
+      return json({ success: true, profile: data });
+    }
+
+    // Statut d'un compte (30.11.2026) : 'member' = membre du club (cotisation),
+    // 'external' = espace seulement (bibliothèque, achats). Ne touche ni au
+    // rôle, ni au premium, ni aux factures.
+    if (target === 'admin-query' && action === 'set_user_type') {
+      const user_id = payload?.user_id;
+      const user_type = payload?.user_type;
+      if (!user_id) return json({ error: 'user_id manquant' });
+      if (user_type !== 'member' && user_type !== 'external') {
+        return json({ error: "user_type doit être 'member' ou 'external'" });
+      }
+      const { data, error } = await supabase
+        .from('profiles')
+        .update({ user_type })
+        .eq('id', user_id)
+        .select('id, user_type')
         .single();
       if (error) return json({ error: error.message });
       return json({ success: true, profile: data });

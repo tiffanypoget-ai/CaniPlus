@@ -194,6 +194,10 @@ body.page-admin { background: var(--gray-bg); min-height: 100vh; }
 }
 
 /* Membres */
+.adm-membres-outils { display: flex; gap: 10px; flex-wrap: wrap; margin: 0 0 14px; }
+.adm-membres-outils .adm-recherche { margin: 0; }
+.adm-membres-outils #membresRecherche { flex: 1 1 240px; width: auto; }
+.adm-membres-outils #membresFiltre { flex: 0 1 200px; width: auto; }
 .adm-recherche { width: 100%; padding: 12px 14px; font-size: 16px; font-family: inherit; border: 1px solid var(--border); border-radius: var(--r-sm); background: #fff; margin: 0 0 14px; }
 .adm-membre-detail { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
 .adm-dl { margin: 0 0 10px; }
