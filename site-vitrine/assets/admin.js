@@ -1846,6 +1846,12 @@ function afficherMembres() {
 $('membresRecherche').addEventListener('input', () => afficherMembres());
 $('membresFiltre').addEventListener('change', () => afficherMembres());
 
+// Fin d'adhésion programmée : member_until = dernier jour comme membre
+// (AAAA-MM-JJ). Le cron de la nuit la passe en externe le lendemain.
+function lendemain(jour) { const d = new Date(`${jour}T12:00:00`); d.setDate(d.getDate() + 1); return d; }
+const fmtJour = (d) => d.toLocaleDateString('fr-CH', { day: 'numeric', month: 'long', year: 'numeric' }).replace(/^1 /, '1er ');
+const fmtJourCourtAn = (jour) => new Date(`${jour}T12:00:00`).toLocaleDateString('fr-CH', { day: '2-digit', month: '2-digit', year: 'numeric' });
+
 function carteMembre(m) {
   const c = el('div', 'adm-carte adm-membre');
   const tete = el('div', 'adm-tete');
@@ -1855,6 +1861,7 @@ function carteMembre(m) {
   if (chiens && chiens.length) qui.append(el('div', 'adm-aide', `Chien${chiens.length > 1 ? 's' : ''} : ${chiens.join(', ')}`));
   const puces = el('div', 'adm-puces');
   puces.append(puce(m.user_type === 'member' ? 'Membre du club' : 'Externe', m.user_type === 'member' ? 'vert' : 'neutre'));
+  if (m.user_type === 'member' && m.member_until) puces.append(puce(`Externe dès le ${fmtJourCourtAn(lendemain(m.member_until).toISOString().slice(0, 10))}`, 'ambre'));
   if (m.role === 'admin' || m.role === 'educatrice') puces.append(puce(m.role === 'admin' ? 'Admin' : 'Éducatrice', 'ambre'));
   if (premiumActif(m)) puces.append(puce(`Premium jusqu'au ${fmtDate(m.premium_until)}${m.stripe_subscription_id && !m.premium_cancel_at ? ' (abonnement)' : ''}`, 'vert'));
   tete.append(qui);
@@ -1917,6 +1924,39 @@ function detailMembre(m) {
     } catch (e2) { dire(e2.message, false); bStatut.disabled = false; }
   });
   zone.append(fs);
+
+  // Fin d'adhésion programmée (seulement pour un membre du club).
+  if (m.user_type === 'member') {
+    const ff = el('form', 'adm-form');
+    const finAnnee = `${new Date().getFullYear()}-12-31`;
+    const jour = entree('date', m.member_until || finAnnee);
+    const aide = el('span', 'adm-aide');
+    const majAide = () => { aide.textContent = jour.value ? `Passe en externe le ${fmtJour(lendemain(jour.value))}, automatiquement. Aucun mail n'est envoyé.` : ''; };
+    jour.addEventListener('input', majAide); majAide();
+    const l = champ('Membre du club jusqu\'au', jour); l.append(aide);
+    const bFin = el('button', 'adm-btn adm-btn-clair', m.member_until ? 'Changer la date de fin' : 'Programmer la fin d\'adhésion'); bFin.type = 'submit';
+    ff.append(l, bFin);
+    if (m.member_until) {
+      const bAnnuler = el('button', 'adm-btn adm-btn-clair', 'Annuler la fin d\'adhésion'); bAnnuler.type = 'button';
+      bAnnuler.addEventListener('click', async () => {
+        bAnnuler.disabled = true;
+        try { await appelerMembres('set_member_until', { user_id: m.id, member_until: null }); dire(`${m.full_name || m.email} reste membre du club.`, true); await chargerMembres(); } catch (e) { dire(e.message, false); bAnnuler.disabled = false; }
+      });
+      ff.append(bAnnuler);
+    }
+    ff.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!jour.value) return;
+      if (jour.value < new Date().toISOString().slice(0, 10)) { dire('Cette date est déjà passée : utilise plutôt le menu Statut pour la passer en externe tout de suite.', false); return; }
+      bFin.disabled = true;
+      try {
+        await appelerMembres('set_member_until', { user_id: m.id, member_until: jour.value });
+        dire(`${m.full_name || m.email} reste membre jusqu'au ${fmtJour(new Date(`${jour.value}T12:00:00`))}, puis passe en externe.`, true);
+        await chargerMembres();
+      } catch (e2) { dire(e2.message, false); bFin.disabled = false; }
+    });
+    zone.append(ff);
+  }
 
   // Premium offert (accès à la bibliothèque, sans paiement).
   const f = el('form', 'adm-form');

@@ -17,6 +17,8 @@
 // pour les boutons « Régénérer la couverture » et « Re-rendre les slides » de
 // l'éditeur de bundle.
 // v21 (30.11.2026) : set_user_type (membre du club / externe), onglet Membres.
+// v22 (30.11.2026) : set_member_until (fin d'adhésion programmée, appliquée
+// chaque nuit par le cron fin-adhesion-quotidienne).
 
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
@@ -314,11 +316,37 @@ serve(async (req) => {
       if (user_type !== 'member' && user_type !== 'external') {
         return json({ error: "user_type doit être 'member' ou 'external'" });
       }
+      // Passer en externe à la main annule une fin d'adhésion programmée.
+      const maj = user_type === 'external' ? { user_type, member_until: null } : { user_type };
       const { data, error } = await supabase
         .from('profiles')
-        .update({ user_type })
+        .update(maj)
         .eq('id', user_id)
-        .select('id, user_type')
+        .select('id, user_type, member_until')
+        .single();
+      if (error) return json({ error: error.message });
+      return json({ success: true, profile: data });
+    }
+
+    // Fin d'adhésion programmée : member_until = dernier jour comme membre
+    // (AAAA-MM-JJ), ou null pour l'annuler. Le cron passe la personne en
+    // externe le lendemain.
+    if (target === 'admin-query' && action === 'set_member_until') {
+      const user_id = payload?.user_id;
+      const member_until = payload?.member_until ?? null;
+      if (!user_id) return json({ error: 'user_id manquant' });
+      if (member_until !== null && !/^\d{4}-\d{2}-\d{2}$/.test(String(member_until))) {
+        return json({ error: 'Date invalide (format AAAA-MM-JJ attendu)' });
+      }
+      const { data: cible } = await supabase.from('profiles').select('user_type').eq('id', user_id).maybeSingle();
+      if (member_until && cible?.user_type !== 'member') {
+        return json({ error: 'Cette personne est déjà externe : rien à programmer.' });
+      }
+      const { data, error } = await supabase
+        .from('profiles')
+        .update({ member_until })
+        .eq('id', user_id)
+        .select('id, user_type, member_until')
         .single();
       if (error) return json({ error: error.message });
       return json({ success: true, profile: data });
