@@ -47,10 +47,11 @@ export const TEXTE_CLOS = 'Les inscriptions en ligne sont closes. Tu peux encore
 // La consigne ne passe jamais par le paiement en ligne.
 export const CONSIGNE_BANDEAU_CHF: number | null = 10;
 const consigne = () => (CONSIGNE_BANDEAU_CHF ? `une consigne de ${CONSIGNE_BANDEAU_CHF} CHF en espèces` : 'une consigne en espèces');
-// Zéro déchet (souhait de Tiffany, 29.11.2026) : le bandeau n'est pas
+// Zéro déchet (souhait de Tiffany, 29.11.2026), bandeaux faits main
+// (précisé le 30.11.2026) : le bandeau n'est pas
 // jetable, il est récupéré en fin de journée et resservira aux prochaines
 // éditions. La consigne sert à ça.
-export const TEXTE_BANDEAU = () => `Ton chien a besoin d'espace ? Un bandeau jaune « Besoin d'espace », à fixer au harnais ou à la laisse, t'attend à l'accueil. Zéro déchet : il n'est pas jetable, on le récupère en fin de journée et il resservira aux prochaines éditions. Tu le prends contre ${consigne()}, rendue quand tu le rapportes.`;
+export const TEXTE_BANDEAU = () => `Ton chien a besoin d'espace ? Un bandeau jaune « Besoin d'espace », à fixer au harnais ou à la laisse, t'attend à l'accueil. Zéro déchet : fait main, il n'est pas jetable, on le récupère en fin de journée et il resservira aux prochaines éditions. Tu le prends contre ${consigne()}, rendue quand tu le rapportes.`;
 
 export const SITE_URL = 'https://caniplus.ch';
 export const PAGE_URL = `${SITE_URL}/pages/rallye-canin-ballaigues`;
