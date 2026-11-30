@@ -50,6 +50,7 @@
 
       <label for="bookNotes">Ce sur quoi tu veux travailler <span class="book-optional">(facultatif)</span></label>
       <textarea id="bookNotes" name="notes" rows="3" placeholder="Rappel, laisse, réactivité, arrivée d'un chiot…"></textarea>
+      <div class="rallye-pot" aria-hidden="true"><label for="bookSiteWeb">Site web</label><input id="bookSiteWeb" name="site_web" type="text" tabindex="-1" autocomplete="off" /></div>
 
       <button type="submit" class="buy-modal-submit" id="bookSubmit">Envoyer ma demande</button>
       <p class="buy-modal-feedback" id="bookFeedback" role="status" aria-live="polite"></p>
@@ -319,6 +320,8 @@
           street_address: currentType === 'domicile' ? rue : null,
           postal_code: currentType === 'domicile' ? npa : null,
           notes: (notesEl.value || '').trim() || null,
+          // Champ piège anti-robots (invisible) : rempli = demande ignorée côté serveur.
+          site_web: (document.getElementById('bookSiteWeb') || {}).value || '',
         }),
       })
         .then(function (r) { return r.json(); })
