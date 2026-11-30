@@ -10,8 +10,8 @@
 // Installation (une seule fois) :
 //   1. Dans le fichier : Extensions > Apps Script, remplacer tout le code par
 //      celui-ci, enregistrer.
-//   2. Remplacer DOSSIER_FACTURES ci-dessous par l'ID du dossier Drive
-//      « Factures rallye 2027 » (la fin de son adresse, après /folders/).
+//   2. DOSSIER_FACTURES ci-dessous contient déjà l'ID du dossier Drive
+//      « Factures rallye 2027 » (rien à changer).
 //   3. Paramètres du projet : fuseau horaire Europe/Zurich.
 //   4. Exécuter creerJeton, autoriser. Le jeton s'affiche dans le journal :
 //      le copier dans le secret Supabase RALLYE_SHEETS_WEBHOOK_TOKEN.
@@ -22,7 +22,7 @@
 
 const ONGLET = 'Inscriptions';
 const PREMIERE_LIGNE = 6;
-const DOSSIER_FACTURES = 'REMPLACER_PAR_ID_DU_DOSSIER';
+const DOSSIER_FACTURES = '18MFXe3W-5Ajl4Bf2RmIj2yIdODvVM4QQ'; // « Factures rallye 2027 », créé le 30.11.2026
 const ECHEANCE_JOURS = 14;
 const ECHEANCE_MAX = '2027-03-12';
 
