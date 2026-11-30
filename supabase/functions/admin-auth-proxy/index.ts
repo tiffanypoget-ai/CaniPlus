@@ -24,6 +24,10 @@
 // (chat fermé).
 // v24 (30.11.2026, sécurité lot 4) : journal admin_actions (qui, quoi, quand,
 // sur quelle ligne). Les lectures (list_*, get_*) ne sont pas journalisées.
+// v25 (30.11.2026) : reject_request n'envoie plus de push (app fermée) et
+// n'appelle plus editorial-bundle-actions avec ADMIN_PASSWORD. Plus de
+// notification in-app non plus : le site ne l'affiche nulle part. Tiffany
+// prévient la personne elle-même.
 
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
@@ -260,9 +264,9 @@ async function traiter(req: Request): Promise<Response> {
       return json({ subscription: data });
     }
 
-    // Refuser une demande de cours privé : passe la demande en 'rejected',
-    // nettoie la subscription en attente, et PRÉVIENT le membre (notification
-    // in-app + push web) — avec le message/alternative de Tiffany s'il y en a.
+    // Refuser une demande de cours privé : passe la demande en 'rejected'
+    // (avec le message de Tiffany en admin_notes s'il y en a) et nettoie la
+    // subscription en attente. Le membre n'est plus notifié automatiquement.
     if (target === 'admin-query' && action === 'reject_request') {
       const request_id = payload?.request_id;
       const message = String(payload?.message ?? '').trim();
@@ -292,36 +296,7 @@ async function traiter(req: Request): Promise<Response> {
           .in('status', ['pending_payment', 'pending']);
       }
 
-      // Notification au membre : in-app + push web
-      let notifResult: unknown = { skipped: 'pas de user_id' };
-      if (data?.user_id) {
-        const title = 'Cours privé';
-        const body = message
-          ? `Ta demande de cours privé n'a pas pu être acceptée telle quelle. Message de Tiffany : ${message}`
-          : 'Ta demande de cours privé n’a pas pu être acceptée cette fois. N’hésite pas à refaire une demande avec d’autres disponibilités !';
-        const { error: notifErr } = await supabase
-          .from('notifications')
-          .insert({ user_id: data.user_id, type: 'info', title, body });
-        if (notifErr) console.error('[reject_request] notif in-app:', notifErr.message);
-        try {
-          const r = await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/editorial-bundle-actions`, {
-            method: 'POST',
-            headers: {
-              'Authorization': `Bearer ${Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''}`,
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-              action: 'send_push_batch',
-              admin_password: Deno.env.get('ADMIN_PASSWORD') ?? '',
-              payload: { user_ids: [data.user_id], title, body, url: '/' },
-            }),
-          });
-          notifResult = await r.json().catch(() => ({ error: `status ${r.status}` }));
-        } catch (e) {
-          notifResult = { error: (e as Error).message };
-        }
-      }
-      return json({ success: true, request: data, notification: notifResult });
+      return json({ success: true, request: data });
     }
 
     // Rôle éducatrice : seuls 'educatrice' et 'member' sont autorisés ici.

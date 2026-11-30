@@ -18,14 +18,14 @@
 // fonction-là fait 1424 lignes et sert tout le panneau d'administration. La
 // retoucher pour y greffer un envoi d'email n'en valait pas le risque.
 //
-// La fonction est publique, donc elle ne fait confiance à rien :
+// Depuis le 30.11.2026, elle n'est plus publique : le déclencheur envoie le
+// CRON_SECRET (rangé dans le coffre de la base) et tout autre appel est refusé.
+// Les garde-fous ci-dessous restent, par prudence :
 //   - elle ne prend qu'un request_id, aucune donnée du corps n'est réutilisée
 //   - elle relit tout en base et refuse si la demande n'est pas confirmée,
 //     déjà payée, ou rattachée à un compte
 //   - elle refuse un renvoi à moins d'une heure, sinon un appel en boucle
 //     suffisait à harceler un client par email
-// Le pire qu'un inconnu puisse faire, c'est renvoyer à un vrai client l'email
-// qu'il a déjà reçu, une fois par heure.
 // -----------------------------------------------------------------------------
 
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts';
@@ -37,6 +37,7 @@ const corsHeaders = {
 };
 
 const DELAI_RENVOI_MS = 60 * 60 * 1000;
+const esc = (v: unknown) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 /** Date lisible en français, à partir d'un créneau { date, start, end }. */
 function creneauLisible(slot: { date?: string; start?: string; end?: string } | null): string {
@@ -52,9 +53,33 @@ function creneauLisible(slot: { date?: string; start?: string; end?: string } | 
   return jour;
 }
 
+// Clé serveur : CRON_SECRET ou clé service, sinon une clé qui a les droits
+// admin du projet. La clé publique (anon) échoue toujours.
+async function cleServeur(bearer: string): Promise<boolean> {
+  if (!bearer) return false;
+  const service = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
+  const cron = Deno.env.get('CRON_SECRET') ?? '';
+  if ((service && bearer === service) || (cron && bearer === cron)) return true;
+  try {
+    const c = createClient(Deno.env.get('SUPABASE_URL') ?? '', bearer, { auth: { persistSession: false } });
+    const { error } = await c.auth.admin.listUsers({ page: 1, perPage: 1 });
+    return !error;
+  } catch (_e) {
+    return false;
+  }
+}
+
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
+  }
+
+  const bearer = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '').trim();
+  if (!(await cleServeur(bearer))) {
+    return new Response(JSON.stringify({ error: 'Non autorise' }), {
+      status: 401,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    });
   }
 
   const repondre = (corps: Record<string, unknown>) =>
@@ -113,7 +138,7 @@ serve(async (req) => {
 
     const quand = creneauLisible(slot);
     const enVisio = d.is_remote === true;
-    const prenom = (d.guest_name ?? '').split(' ')[0] || 'toi';
+    const prenom = esc((d.guest_name ?? '').split(' ')[0] || 'toi');
 
     const detailPrix = deplacement > 0
       ? `${prixCours} CHF pour la séance et ${deplacement} CHF de déplacement.`
