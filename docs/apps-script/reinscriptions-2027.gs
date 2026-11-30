@@ -131,18 +131,13 @@ function doPost(e) {
     paie.getRange(lp, 1, 1, 5).setValues([[
       numero, d.prenom + ' ' + d.nom, listeChiens, montant, papier ? 'Poste' : 'Mail : ' + d.email,
     ]]);
-    // Statut : la formule de la dernière facture qui en a une (C2027-013,
-    // annulée, porte du texte), recopiée en relatif sur la nouvelle ligne,
-    // avec l'échéance de cette facture à la place du 31.12.2026. Si la
-    // formule existante n'a pas de DATE(...), on pose la formule de base.
+    // Statut : « Payé » dès que « Payé le » (F) est rempli, « En retard » après
+    // l'échéance de CETTE facture. On écrit toujours la formule complète avec
+    // les séparateurs anglais (setFormula les attend, quelle que soit la
+    // langue du fichier). Corrigé le 30.11.2026 : recopier la formule voisine
+    // mélangeait « ; » et « , » et donnait #ERROR! (facture C2027-033).
     const dateEch = 'DATE(' + Utilities.formatDate(echeance, tz, 'yyyy,M,d') + ')';
-    const statuts = paie.getRange(PREMIERE_LIGNE_FACTURES, 7, Math.max(lp - PREMIERE_LIGNE_FACTURES, 1), 1).getFormulasR1C1().flat();
-    const formule = statuts.filter(Boolean).pop();
-    if (formule && /DATE\([^)]*\)/.test(formule)) {
-      paie.getRange(lp, 7).setFormulaR1C1(formule.replace(/DATE\([^)]*\)/, dateEch));
-    } else {
-      paie.getRange(lp, 7).setFormula('=IF(F' + lp + '<>"","Payé",IF(TODAY()>' + dateEch + ',"En retard","En attente"))');
-    }
+    paie.getRange(lp, 7).setFormula('=IF(F' + lp + '<>"","Payé",IF(TODAY()>' + dateEch + ',"En retard","En attente"))');
 
     return json({ ok: true, statut: 'ajoute', ligne, ligneFacture: lp, facture: numero, montant, echeance: echTxt });
   } catch (err) {
