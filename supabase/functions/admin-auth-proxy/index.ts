@@ -22,6 +22,8 @@
 // v23 (30.11.2026, sécurité lot 2) : CORS limité à caniplus.ch, actions de
 // test debug_* d'admin-query bloquées, cible set-admin-chat-status retirée
 // (chat fermé).
+// v24 (30.11.2026, sécurité lot 4) : journal admin_actions (qui, quoi, quand,
+// sur quelle ligne). Les lectures (list_*, get_*) ne sont pas journalisées.
 
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
@@ -96,6 +98,26 @@ async function traiter(req: Request): Promise<Response> {
     if (!uid) return json({ error: 'Accès refusé : session invalide' }, 401);
     const { data: prof } = await supabase.from('profiles').select('role').eq('id', uid).maybeSingle();
     if (prof?.role !== 'admin') return json({ error: 'Accès refusé : compte sans droits admin' }, 403);
+
+    // ── Journal : toute action qui modifie quelque chose ──
+    // On ne garde que les identifiants et les valeurs de statut, jamais les
+    // textes libres (messages, notes) ni les données personnelles.
+    const nomAction = String(action ?? '');
+    const lectureSeule = /^(list|get|count)_/.test(nomAction) || ['list', 'stats'].includes(nomAction)
+      || target === 'editorial-proposals-list' || target === 'editorial-stats';
+    if (!lectureSeule) {
+      const details: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(payload ?? {})) {
+        if (/(^id$|_id$|status|role|user_type|member_until|premium_until|statut|date)/.test(k)
+          && (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean' || v === null)) {
+          details[k] = typeof v === 'string' ? v.slice(0, 80) : v;
+        }
+      }
+      const { error: jErr } = await supabase.from('admin_actions').insert({
+        admin_id: uid, admin_email: userData?.user?.email ?? null, cible: target, action: nomAction || null, details,
+      });
+      if (jErr) console.error('[admin-auth-proxy] journal :', jErr.message);
+    }
 
     // ── Actions gérées directement ici (absentes du legacy déployé) ──
     if (target === 'admin-query' && action === 'cancel_cash_pending') {
