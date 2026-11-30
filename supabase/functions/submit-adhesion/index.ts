@@ -37,21 +37,25 @@ function ok(payload: unknown, status = 200) {
 }
 function fail(message: string, status = 400) { return ok({ error: message }, status); }
 
-// Cotisation : 150 CHF/an/chien jusqu'au 29 juin 2026, puis 75 CHF/chien pour
-// les nouvelles inscriptions en cours d'année (dès le 30 juin 2026).
-// Barème 2027 (200/150/100 par foyer) : mention informative uniquement —
-// la bascule technique sera programmée le moment venu, sur décision de Tiffany.
-const COTISATION_BASCULE = new Date('2026-06-30T00:00:00+02:00');
+// Cotisation 2027 (même règle que validate-adhesion, qui établit la facture) :
+// 200 CHF le 1er chien du foyer, 150 le 2e, 100 dès le 3e ; moitié prix pour
+// une adhésion à partir du 30 juin 2027. Mis à jour le 30.11.2026 : le mail
+// annonçait encore le tarif 2026 (75 CHF par chien en cours d'année).
+const DEMI_TARIF_2027 = new Date('2027-06-30T00:00:00+02:00');
 
 function cotisationTexte(nbChiens: number, d = new Date()): string {
   const n = Math.max(nbChiens, 1);
-  const prix = d >= COTISATION_BASCULE ? 75 : 150;
-  const unite = d >= COTISATION_BASCULE
-    ? `${prix} CHF par chien inscrit (inscription en cours d'année)`
-    : `${prix} CHF par chien inscrit`;
-  const total = n > 1 ? ` (${prix * n} CHF pour ${n} chiens)` : '';
-  return `Cotisation : ${unite}${total}. Dès 2027 : 200 CHF pour le 1er chien du foyer, 150 CHF pour le 2e, 100 CHF dès le 3e.`;
+  const demi = d >= DEMI_TARIF_2027;
+  const f = demi ? 0.5 : 1;
+  const total = (200 + (n >= 2 ? 150 : 0) + (n >= 3 ? (n - 2) * 100 : 0)) * f;
+  const bareme = demi
+    ? '100 CHF pour le 1er chien du foyer, 75 CHF pour le 2e, 50 CHF dès le 3e (demi-tarif, adhésion en cours d\'année)'
+    : '200 CHF pour le 1er chien du foyer, 150 CHF pour le 2e, 100 CHF dès le 3e';
+  return `Cotisation 2027 : ${total} CHF pour ${n} chien${n > 1 ? 's' : ''} (${bareme}).`;
 }
+
+// Échappement HTML : le mail reprend ce que la personne a tapé (prénom, chiens).
+const esc = (v: unknown) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 function isEmail(v: string): boolean {
   return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v);
@@ -79,7 +83,7 @@ async function sendBrevoEmail(to: { email: string; name: string }, subject: stri
 }
 
 function emailConfirmationHtml(prenom: string, chiens: { nom: string }[]) {
-  const nomsChiens = chiens.map((c) => c.nom).join(', ');
+  const nomsChiens = esc(chiens.map((c) => c.nom).join(', '));
   return `<!DOCTYPE html>
 <html lang="fr"><head><meta charset="UTF-8"></head>
 <body style="margin:0;padding:0;background:#F8F5F0;font-family:Inter,Arial,sans-serif;">
@@ -90,7 +94,7 @@ function emailConfirmationHtml(prenom: string, chiens: { nom: string }[]) {
         <p style="margin:0;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#2BABE1;font-weight:600;">CaniPlus &middot; Ballaigues</p>
       </td></tr>
       <tr><td style="padding:32px;">
-        <h2 style="margin:0 0 14px 0;font-family:Georgia,serif;font-size:22px;color:#1F1F20;">Merci ${prenom} ! 🐾</h2>
+        <h2 style="margin:0 0 14px 0;font-family:Georgia,serif;font-size:22px;color:#1F1F20;">Merci ${esc(prenom)} ! 🐾</h2>
         <p style="margin:0 0 14px 0;font-size:15px;line-height:1.6;color:#374151;">
           Ta demande d'adhésion est bien arrivée. Elle est entre les pattes du comité :
           tu recevras un e-mail dès qu'elle est validée.
