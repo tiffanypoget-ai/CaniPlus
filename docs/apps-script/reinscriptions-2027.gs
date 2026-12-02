@@ -6,6 +6,14 @@
 //     formule de cotisation) ;
 //   - une facture C2027-NNN dans « Paiements 2027 », avec le statut recopié
 //     de la dernière facture qui porte une formule.
+// Depuis le 02.12.2026, deux actions de plus :
+//   - check  : cherche une facture 2027 existante (email ou nom), sans rien
+//              écrire. L'admin l'appelle pour chaque demande en attente.
+//   - compte : note « Compte site créé le JJ.MM.AAAA » à la fin de la colonne K
+//              de la ligne du membre, sans toucher aux autres colonnes.
+// Ces deux actions envoient le jeton dans « jeton » (pas « token ») : une
+// ancienne version du script les refuse donc au lieu de les prendre pour un
+// ajout. Et l'ajout refuse maintenant aussi un membre reconnu par son nom.
 //
 // Installation (une seule fois) :
 //   1. Dans le fichier : Extensions > Apps Script, coller ce code, enregistrer.
@@ -56,6 +64,19 @@ function doPost(e) {
     lock.waitLock(20000);
     const d = JSON.parse(e.postData.contents);
     const attendu = PropertiesService.getScriptProperties().getProperty('TOKEN');
+    if (d.action === 'check' || d.action === 'compte') {
+      if (!attendu || d.jeton !== attendu) return json({ ok: false, error: 'jeton' });
+      const ss0 = SpreadsheetApp.getActive();
+      // Plusieurs demandes d'un coup (liste de l'admin) : { demandes: [{ id, email, nom, prenom }] }.
+      if (d.action === 'check' && Array.isArray(d.demandes)) {
+        const resultats = {};
+        d.demandes.slice(0, 100).forEach((x) => { resultats[String(x.id)] = chercherFacture(ss0, x).reponse; });
+        return json({ ok: true, resultats });
+      }
+      const r = chercherFacture(ss0, d);
+      if (d.action === 'check') return json(Object.assign({ ok: true }, r.reponse));
+      return json(noterCompte(ss0, r, d));
+    }
     if (!attendu || d.token !== attendu) return json({ ok: false, error: 'jeton' });
 
     // Second appel de validate-adhesion : dépôt du PDF de la facture.
@@ -65,13 +86,15 @@ function doPost(e) {
     const reins = ss.getSheetByName(ONGLET_MEMBRES);
     const paie = ss.getSheetByName(ONGLET_PAIEMENTS);
 
-    // Pas de doublon : l'email en H, ou dans la remarque pour une facture papier.
+    // Pas de doublon : mêmes règles que l'action check (email ou nom), plus
+    // l'email dans la remarque K pour une facture papier.
     const email = String(d.email || '').trim().toLowerCase();
+    const deja = chercherFacture(ss, d);
+    if (deja.trouve) return json(Object.assign({ ok: true, statut: 'doublon' }, deja.reponse));
     const derniere = Math.max(reins.getLastRow(), PREMIERE_LIGNE_MEMBRES);
     const existants = reins.getRange(PREMIERE_LIGNE_MEMBRES, 8, derniere - PREMIERE_LIGNE_MEMBRES + 1, 4).getValues();
-    if (email && existants.some((r) => String(r[0]).trim().toLowerCase() === email
-        || String(r[3]).toLowerCase().indexOf(email) !== -1)) {
-      return json({ ok: true, statut: 'doublon' });
+    if (email && existants.some((r) => String(r[3]).toLowerCase().indexOf(email) !== -1)) {
+      return json({ ok: true, statut: 'doublon', facture: null });
     }
 
     const chiens = (d.chiens || []).map((c) => String(c).trim()).filter(Boolean);
@@ -146,6 +169,111 @@ function doPost(e) {
   } finally {
     lock.releaseLock();
   }
+}
+
+// ─── Facture 2027 déjà là ? ─────────────────────────────────────────────────
+// Une demande correspond à une facture si :
+//   - son email est dans « Réinscriptions 2027 » (H) ou dans « Paiements 2027 »
+//     (E, « Mail : adresse »), sans casse ni espaces ;
+//   - ou son nom de famille ET son prénom sont dans « Paiements 2027 » (B),
+//     sans casse ni accents, tirets et espaces ignorés. « Carine et Bernard
+//     Wehrli » : un seul des prénoms suffit, avec le nom.
+// Les factures « Annulée » (G) ne comptent pas.
+function sansAccents(t) {
+  return String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+}
+function mots(t) {
+  return sansAccents(t).split(/[^a-z0-9]+/).filter((m) => m && m !== 'et');
+}
+function colle(t) { return mots(t).join(''); }
+// Le nom (ou le prénom) est-il dans la liste de mots ? Mot par mot, ou en un
+// bloc de mots qui se suivent (« Favrebulle » = « Favre-Bulle »).
+function contient(liste, cherche) {
+  const m = mots(cherche);
+  if (!m.length) return false;
+  if (m.every((x) => liste.indexOf(x) !== -1)) return true;
+  const bloc = m.join('');
+  for (let i = 0; i < liste.length; i++) {
+    let acc = '';
+    for (let j = i; j < liste.length && acc.length < bloc.length; j++) {
+      acc += liste[j];
+      if (acc === bloc) return true;
+    }
+  }
+  return false;
+}
+function memeNom(cellule, nom, prenom) {
+  if (!colle(nom) || !colle(prenom)) return false;
+  const liste = mots(cellule);
+  return contient(liste, nom) && contient(liste, prenom);
+}
+function montantNombre(v) {
+  const n = Number(String(v).replace(/[^0-9.]/g, ''));
+  return Number.isFinite(n) ? n : null;
+}
+
+function chercherFacture(ss, d) {
+  const email = String(d.email || '').replace(/\s+/g, '').toLowerCase();
+  const nom = String(d.nom || '');
+  const prenom = String(d.prenom || '');
+  const reins = ss.getSheetByName(ONGLET_MEMBRES);
+  const paie = ss.getSheetByName(ONGLET_PAIEMENTS);
+
+  // Paiements 2027 : A numéro, B nom, D montant, E envoi, G statut.
+  const lastP = Math.max(paie.getLastRow(), PREMIERE_LIGNE_FACTURES);
+  const factures = paie.getRange(PREMIERE_LIGNE_FACTURES, 1, lastP - PREMIERE_LIGNE_FACTURES + 1, 7).getValues();
+  let facture = null;
+  let raison = null;
+  factures.forEach((r, i) => {
+    if (facture || !/^C2027-\d+$/.test(String(r[0]).trim())) return;
+    if (String(r[6]).trim().toLowerCase().indexOf('annul') === 0) return;
+    const mail = String(r[4]).replace(/^\s*mail\s*:\s*/i, '').replace(/\s+/g, '').toLowerCase();
+    const parMail = email && mail === email;
+    const parNom = memeNom(r[1], nom, prenom);
+    if (parMail || parNom) {
+      facture = { ligne: PREMIERE_LIGNE_FACTURES + i, numero: String(r[0]).trim(), nom: String(r[1]),
+        email: mail.indexOf('@') !== -1 ? mail : '', montant: montantNombre(r[3]), statut: String(r[6]).trim() };
+      raison = parMail ? 'email' : 'nom';
+    }
+  });
+
+  // Réinscriptions 2027 : A nom (« Nom Prénom »), H email pour la facture.
+  const lastR = Math.max(reins.getLastRow(), PREMIERE_LIGNE_MEMBRES);
+  const membres = reins.getRange(PREMIERE_LIGNE_MEMBRES, 1, lastR - PREMIERE_LIGNE_MEMBRES + 1, 8).getValues();
+  let ligneMembre = null;
+  const emails = [email, facture && facture.email].filter(Boolean);
+  membres.forEach((r, i) => {
+    if (ligneMembre) return;
+    const h = String(r[7]).replace(/\s+/g, '').toLowerCase();
+    if (h && emails.indexOf(h) !== -1) ligneMembre = PREMIERE_LIGNE_MEMBRES + i;
+  });
+  if (!ligneMembre && facture) {
+    // Facture trouvée par le nom : la ligne membre qui porte le même nom.
+    membres.forEach((r, i) => {
+      if (!ligneMembre && String(r[4]).trim() === 'Oui' && memeNom(r[0], nom, prenom)) ligneMembre = PREMIERE_LIGNE_MEMBRES + i;
+    });
+  }
+  if (!raison && ligneMembre) raison = 'email';
+
+  const trouve = !!(facture || ligneMembre);
+  const reponse = facture
+    ? { facture: facture.numero, montant: facture.montant, statut: facture.statut, nom: facture.nom, par: raison, ligneMembre }
+    : { facture: null, ligneMembre: ligneMembre || null, par: ligneMembre ? raison : null };
+  return { trouve, facture, ligneMembre, reponse };
+}
+
+// Colonne K de la ligne du membre : on ajoute une phrase à la fin, sans rien
+// effacer. Jamais deux fois la même date.
+function noterCompte(ss, r, d) {
+  if (!r.ligneMembre) return { ok: true, statut: 'pas_de_ligne' };
+  const reins = ss.getSheetByName(ONGLET_MEMBRES);
+  const cellule = reins.getRange(r.ligneMembre, 11);
+  const date = Utilities.formatDate(d.date ? new Date(d.date + 'T12:00:00') : new Date(), 'Europe/Zurich', 'dd.MM.yyyy');
+  const phrase = 'Compte site créé le ' + date + '.';
+  const avant = String(cellule.getValue() || '').trim();
+  if (avant.indexOf(phrase) !== -1) return { ok: true, statut: 'deja_note', ligne: r.ligneMembre };
+  cellule.setValue(avant ? avant + ' ' + phrase : phrase);
+  return { ok: true, statut: 'note', ligne: r.ligneMembre };
 }
 
 // Range le PDF dans le dossier des factures, sous le même nom que les autres :

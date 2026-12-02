@@ -38,3 +38,25 @@ export async function logoClub(): Promise<Uint8Array | null> {
     return r.ok ? new Uint8Array(await r.arrayBuffer()) : null;
   } catch (_e) { return null; }
 }
+
+// Actions check et compte du script des réinscriptions (02.12.2026) : le
+// jeton part dans « jeton », pas dans « token ». Une ancienne version du
+// script, qui ne connaît pas ces actions, les refuse alors (« jeton ») au
+// lieu de les traiter comme un ajout de membre avec facture.
+// deno-lint-ignore no-explicit-any
+export async function lireScript(url: string, jeton: string, payload: Record<string, unknown>): Promise<any> {
+  if (!url || !jeton) return { ok: false, error: 'fichier non configuré' };
+  try {
+    const r = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ jeton, ...payload }),
+      redirect: 'follow',
+      signal: AbortSignal.timeout(20000),
+    });
+    const texte = await r.text();
+    try { return JSON.parse(texte); } catch (_e) { return { ok: false, error: `réponse illisible (${r.status})` }; }
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}

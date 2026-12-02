@@ -137,6 +137,8 @@ body.page-admin { background: var(--gray-bg); min-height: 100vh; }
 .adm-champ input[type="file"] { font-size: 14px; }
 .adm-cases { display: flex; flex-wrap: wrap; gap: 8px 20px; }
 .adm-case { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; }
+.adm-facture-existante { margin: 10px 0 4px; }
+.adm-facture-existante .adm-puces { margin: 0 0 8px; }
 .adm-form .adm-btn { align-self: flex-start; }
 .adm-a-traiter { border: 1.5px solid var(--amber); }
 /* Six onglets : sur téléphone ils passent à la ligne plutôt que de défiler. */

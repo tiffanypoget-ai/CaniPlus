@@ -6,11 +6,18 @@
 // Actions :
 //   list     : toutes les demandes + chiens (tri date desc)
 //   detail   : une demande + URL signée temporaire de l'attestation RC
+//   get_facture_existante : pour des demandes en attente, cherche une facture
+//              2027 déjà faite dans le fichier des réinscriptions (email ou
+//              nom). Lecture seule. Ajouté le 02.12.2026 : les membres déjà
+//              facturés le 23.11 remplissent le formulaire pour avoir un compte.
 //   validate : crée le compte (lien d'invitation vers caniplus.ch/espace, où
 //              le membre choisit son mot de passe), crée les chiens, passe la
 //              demande en 'validee', ajoute le membre au fichier des
 //              réinscriptions 2027 (qui donne le numéro de facture), envoie la
-//              facture PDF avec QR-facture, puis l'e-mail de bienvenue
+//              facture PDF avec QR-facture, puis l'e-mail de bienvenue.
+//              Avec sans_facture=true : compte, chiens et lien d'activation
+//              seulement, aucune ligne ni facture ; la ligne existante du
+//              membre reçoit « Compte site créé le … » en colonne K.
 //   refuse   : passe en 'refusee' (motif facultatif), e-mail courtois au demandeur
 // -----------------------------------------------------------------------------
 
@@ -20,7 +27,7 @@ import { encode as base64 } from 'https://deno.land/std@0.177.0/encoding/base64.
 import PDFDocument from 'npm:pdfkit@0.17.1';
 import { SwissQRBill } from 'npm:swissqrbill@4.2.0/pdf';
 import { facturePdf, lignesCotisation } from '../_shared/facture.ts';
-import { appelerScript, logoClub } from '../_shared/sheets.ts';
+import { appelerScript, lireScript, logoClub } from '../_shared/sheets.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -33,6 +40,8 @@ const SENDER = { name: 'CaniPlus', email: 'info@caniplus.ch' };
 // Depuis la fin de l'app (novembre 2026), le compte s'ouvre sur le site :
 // espace.js reconnaît type=invite et propose de choisir un mot de passe.
 const ESPACE_URL = 'https://caniplus.ch/espace';
+
+const esc = (v: unknown) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 function ok(payload: unknown, status = 200) {
   return new Response(JSON.stringify(payload), {
@@ -102,11 +111,18 @@ function wrapEmail(inner: string) {
 </body></html>`;
 }
 
-function emailValidationHtml(prenom: string, actionLink: string) {
+// Bas du mail de bienvenue selon la facture :
+//   'separee' : une facture part dans un autre mail (cas normal) ;
+//   'deja'    : membre déjà facturé, rien à payer de plus ;
+//   'main'    : facture à faire à la main, on n'en parle pas.
+function emailValidationHtml(prenom: string, actionLink: string, facture: 'separee' | 'deja' | 'main' = 'separee') {
+  const bas = facture === 'deja'
+    ? 'Ton compte CaniPlus est prêt. Ta cotisation 2027 est déjà réglée ou facturée, tu n\'as rien d\'autre à faire.'
+    : facture === 'separee' ? 'Ta facture de cotisation t\'arrive dans un mail séparé.' : '';
   return wrapEmail(`
         <h2 style="margin:0 0 14px 0;font-family:Georgia,serif;font-size:22px;color:#1F1F20;">Ton adhésion CaniPlus est confirmée</h2>
         <p style="margin:0 0 14px 0;font-size:15px;line-height:1.6;color:#374151;">
-          Bienvenue au club, ${prenom} ! Ton compte CaniPlus est créé.
+          Bienvenue au club, ${esc(prenom)} ! Ton compte CaniPlus est créé.
           Clique sur le bouton pour choisir ton mot de passe : tu arrives ensuite
           dans ton espace sur caniplus.ch, où tu trouves la bibliothèque des
           fiches pratiques et des articles de fond, accessible avec
@@ -119,16 +135,15 @@ function emailValidationHtml(prenom: string, actionLink: string) {
           Ce lien d'activation est personnel et valable quelques jours. S'il a expiré,
           va sur <a href="${ESPACE_URL}" style="color:#176E94;">caniplus.ch/espace</a> et utilise « Mot de passe oublié » avec cette adresse e-mail.
         </p>
-        <p style="margin:0;font-size:14px;line-height:1.6;color:#374151;">
-          Ta facture de cotisation t'arrive dans un mail séparé.
-        </p>`);
+        ${bas ? `<p style="margin:0;font-size:14px;line-height:1.6;color:#374151;">${bas}</p>` : ''}`);
 }
 
 // ─── Fichier « Réinscriptions CaniPlus 2027 » (Google Sheets) ──────────────
 // Une adhésion validée y ajoute une ligne membre et une facture C2027-NNN,
 // via le script Apps Script du fichier (docs/apps-script/reinscriptions-2027.gs).
 // Non bloquant : si le fichier ne répond pas, la validation reste faite et
-// l'admin affiche « à faire à la main ». Le script refuse les doublons (email).
+// l'admin affiche « à faire à la main ». Le script refuse les doublons
+// (email ou nom) : il répond « doublon » avec le numéro existant.
 async function ajouterAuFichier(adhesion: any, chiens: string[]) {
   const j = await appelerScript(Deno.env.get('SHEETS_WEBHOOK_URL') ?? '', Deno.env.get('SHEETS_WEBHOOK_TOKEN') ?? '', {
     nom: adhesion.nom,
@@ -177,7 +192,9 @@ function emailFacturePapierHtml(numero: string, nom: string, adresse: string, ec
 
 async function envoyerFacture(adhesion: any, chiens: string[], sheet: any) {
   if (!sheet?.ok || sheet.statut !== 'ajoute' || !sheet.facture || !sheet.echeance) {
-    return { envoyee: false, raison: sheet?.statut === 'doublon' ? 'doublon' : 'numero_introuvable' };
+    return sheet?.statut === 'doublon'
+      ? { envoyee: false, raison: 'doublon', numero_existant: sheet.facture ?? null }
+      : { envoyee: false, raison: 'numero_introuvable' };
   }
   const numero = String(sheet.facture);
   const nom = `${adhesion.prenom} ${adhesion.nom}`.trim();
@@ -275,6 +292,28 @@ serve(async (req) => {
     return ok({ adhesions: data });
   }
 
+  // ------------------------------------------------- FACTURE DÉJÀ FAITE ? --
+  // Lecture seule : le fichier des réinscriptions dit, pour chaque demande en
+  // attente, si une facture 2027 existe déjà (email ou nom). Si le fichier ne
+  // répond pas : verifie=false, l'admin coche « Ne pas envoyer de facture ».
+  if (action === 'get_facture_existante') {
+    const { data, error } = await supabase
+      .from('adhesions')
+      .select('id, nom, prenom, email')
+      .eq('statut', 'en_attente');
+    if (error) return fail(error.message, 500);
+    if (!data?.length) return ok({ verifie: true, resultats: {} });
+    const j = await lireScript(Deno.env.get('SHEETS_WEBHOOK_URL') ?? '', Deno.env.get('SHEETS_WEBHOOK_TOKEN') ?? '', {
+      action: 'check',
+      demandes: data.map((a) => ({ id: a.id, email: a.email, nom: a.nom, prenom: a.prenom })),
+    });
+    if (!j?.ok || typeof j.resultats !== 'object' || !j.resultats) {
+      console.error('[validate-adhesion] check :', JSON.stringify(j).slice(0, 200));
+      return ok({ verifie: false, erreur: j?.error ?? 'réponse inattendue' });
+    }
+    return ok({ verifie: true, resultats: j.resultats });
+  }
+
   // ---------------------------------------------------------------- DETAIL --
   if (action === 'detail') {
     const { adhesion_id } = payload;
@@ -300,6 +339,9 @@ serve(async (req) => {
   // -------------------------------------------------------------- VALIDATE --
   if (action === 'validate') {
     const { adhesion_id, valide_par } = payload;
+    // Seul un « non » explicite envoie une facture : sans la case, on n'en
+    // envoie pas (règle du 02.12.2026, jamais deux factures au même membre).
+    const sansFacture = payload.sans_facture !== false;
     if (!adhesion_id) return fail('adhesion_id requis');
 
     const { data: adhesion, error } = await supabase
@@ -408,21 +450,36 @@ serve(async (req) => {
       .eq('id', adhesion_id);
     if (upErr) return fail(upErr.message, 500);
 
-    // 5. Fichier des réinscriptions 2027 (non bloquant) : numéro et échéance
     const nomsChiens = chiens.map((c: any) => c.nom).filter(Boolean);
-    const sheet = await ajouterAuFichier(adhesion, nomsChiens);
-
-    // 6. Facture PDF, seulement avec un numéro donné par le fichier
-    const facture = await envoyerFacture(adhesion, nomsChiens, sheet);
+    let sheet: any = null;
+    let facture: any;
+    let compte: any = null;
+    if (sansFacture) {
+      // 5-6 bis. Déjà facturé : aucun ajout au fichier, aucun numéro, aucune
+      // facture. On note seulement le compte sur la ligne existante (K).
+      compte = await lireScript(Deno.env.get('SHEETS_WEBHOOK_URL') ?? '', Deno.env.get('SHEETS_WEBHOOK_TOKEN') ?? '', {
+        action: 'compte', email: adhesion.email, nom: adhesion.nom, prenom: adhesion.prenom,
+        date: new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Zurich' }),
+      });
+      if (!compte?.ok) console.error('[validate-adhesion] note compte :', JSON.stringify(compte).slice(0, 200));
+      facture = { envoyee: false, raison: 'deja_facture' };
+    } else {
+      // 5. Fichier des réinscriptions 2027 (non bloquant) : numéro et échéance.
+      //    Le script répond « doublon » s'il reconnaît le membre (email ou nom).
+      sheet = await ajouterAuFichier(adhesion, nomsChiens);
+      // 6. Facture PDF, seulement avec un numéro neuf donné par le fichier
+      facture = await envoyerFacture(adhesion, nomsChiens, sheet);
+    }
+    const dejaFacture = sansFacture || sheet?.statut === 'doublon';
 
     // 7. E-mail de bienvenue avec le lien d'activation
     const emailResult = await sendBrevoEmail(
       { email: adhesion.email, name: fullName },
       'Ton adhésion CaniPlus est confirmée',
-      emailValidationHtml(adhesion.prenom, actionLink),
+      emailValidationHtml(adhesion.prenom, actionLink, dejaFacture ? 'deja' : facture?.envoyee ? 'separee' : 'main'),
     );
 
-    return ok({ success: true, user_id: userId, email: emailResult, sheet, facture });
+    return ok({ success: true, user_id: userId, email: emailResult, sans_facture: sansFacture, sheet, facture, compte });
   }
 
   // ---------------------------------------------------------------- REFUSE --

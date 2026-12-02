@@ -737,15 +737,51 @@ async function chargerAdhesions() {
   try {
     const data = await appelerAdhesion('list');
     const liste = (data.adhesions || []).sort((a, b) => (a.statut === 'en_attente' ? 0 : 1) - (b.statut === 'en_attente' ? 0 : 1));
+    // Factures 2027 déjà faites (fichier des réinscriptions), pour les demandes
+    // en attente. En cas d'échec : verifie=false, la case reste cochée.
+    let verif = { verifie: true, resultats: {} };
+    if (liste.some((a) => a.statut === 'en_attente')) {
+      zone.replaceChildren(el('p', 'adm-aide', 'Vérification des factures 2027 déjà envoyées…'));
+      try { verif = await appelerAdhesion('get_facture_existante'); } catch (e) { verif = { verifie: false, erreur: e.message }; }
+    }
     zone.replaceChildren();
     if (!liste.length) { zone.append(el('p', 'adm-carte adm-aide', 'Aucune demande d\'adhésion.')); return; }
-    liste.forEach((a) => zone.append(carteAdhesion(a)));
+    liste.forEach((a) => zone.append(carteAdhesion(a, verif)));
   } catch (e) {
     zone.replaceChildren(el('p', 'adm-erreur', e.message));
   }
 }
 
-function carteAdhesion(a) {
+// Badge et case « Ne pas envoyer de facture » d'une demande en attente.
+// Règle (02.12.2026) : un membre déjà facturé pour 2027 ne reçoit jamais de
+// deuxième facture automatiquement. Case cochée d'office s'il a une facture,
+// ou si le fichier n'a pas pu être vérifié.
+function blocFacture(a, verif) {
+  const bloc = el('div', 'adm-facture-existante');
+  const coche = el('input'); coche.type = 'checkbox';
+  const r = verif && verif.verifie ? (verif.resultats || {})[a.id] : null;
+  const infos = el('div', 'adm-puces');
+  if (!verif || !verif.verifie) {
+    coche.checked = true;
+    bloc.append(el('p', 'adm-ligne adm-ko', 'Vérification impossible, contrôle à faire à la main.'));
+  } else if (r && r.facture) {
+    coche.checked = true;
+    infos.append(puce(`Déjà facturé : ${r.facture}${r.statut ? ` (${r.statut})` : ''}`, r.statut === 'Payé' ? 'vert' : 'ambre'));
+    if (r.par === 'nom') infos.append(puce(`Reconnu par le nom : ${r.nom || ''}`, 'neutre'));
+    bloc.append(infos);
+  } else if (r && r.ligneMembre) {
+    coche.checked = true;
+    infos.append(puce(`Déjà dans le fichier (ligne ${r.ligneMembre}), facture à vérifier`, 'ambre'));
+    bloc.append(infos);
+  } else {
+    coche.checked = false;
+  }
+  const lab = el('label', 'adm-case'); lab.append(coche, document.createTextNode(' Ne pas envoyer de facture'));
+  bloc.append(lab);
+  return { bloc, coche };
+}
+
+function carteAdhesion(a, verif) {
   const c = el('div', `adm-carte adm-adhesion${a.statut === 'en_attente' ? ' adm-a-traiter' : ''}`);
   const tete = el('div', 'adm-tete');
   const qui = el('div');
@@ -777,19 +813,35 @@ function carteAdhesion(a) {
     });
     actions.append(b);
   }
+  let facture = null;
   if (a.statut === 'en_attente') {
+    facture = blocFacture(a, verif);
+    c.append(facture.bloc);
     const v = el('button', 'adm-btn adm-btn-vert', 'Valider'); v.type = 'button';
     const r = el('button', 'adm-btn adm-btn-clair', 'Refuser'); r.type = 'button';
     v.addEventListener('click', async () => {
-      if (!window.confirm(`Valider l'adhésion de ${a.prenom} ${a.nom} ?\n\nSon compte est créé et un email de bienvenue part avec son lien d'activation.`)) return;
+      const sansFacture = facture.coche.checked;
+      if (!window.confirm(`Valider l'adhésion de ${a.prenom} ${a.nom} ?\n\nSon compte est créé et un email de bienvenue part avec son lien d'activation.\n\n${sansFacture
+        ? 'Aucune facture : ni nouvelle ligne ni numéro dans le fichier.'
+        : 'Une facture 2027 part avec le numéro suivant du fichier.'}`)) return;
       v.disabled = true;
       try {
-        const res = await appelerAdhesion('validate', { adhesion_id: a.id, valide_par: 'Tiffany' });
+        const res = await appelerAdhesion('validate', { adhesion_id: a.id, valide_par: 'Tiffany', sans_facture: sansFacture });
+        if (res.sans_facture) {
+          const k = res.compte || {};
+          const note = k.ok && (k.statut === 'note' || k.statut === 'deja_note')
+            ? ` Noté « Compte site créé » sur sa ligne (${k.ligne}).`
+            : k.ok && k.statut === 'pas_de_ligne' ? ' Pas de ligne trouvée dans le fichier pour noter le compte.'
+              : ' Note « Compte site créé » non écrite dans le fichier.';
+          message(`Adhésion de ${a.prenom} ${a.nom} validée, email envoyé. Aucune facture envoyée (déjà facturé).${note}`, 'ok');
+          chargerAdhesions();
+          return;
+        }
         const f = res.sheet || {};
         const fichier = f.ok && f.statut === 'ajoute'
           ? ` Ajoutée au fichier des réinscriptions 2027 : facture ${f.facture}, ${chf(f.montant)}, échéance le ${f.echeance}.`
           : f.ok && f.statut === 'doublon'
-            ? ' Déjà présente dans le fichier des réinscriptions 2027 : rien ajouté.'
+            ? ` Déjà dans le fichier${f.facture ? ` (facture ${f.facture})` : ''}, aucune facture envoyée.`
             : ' Ajout au fichier des réinscriptions impossible, à faire à la main.';
         const fa = res.facture || {};
         const factureTxt = fa.envoyee
@@ -797,11 +849,11 @@ function carteAdhesion(a) {
             ? ` Facture ${fa.numero} envoyée à info@caniplus.ch, à imprimer et poster.`
             : ` Facture ${fa.numero} envoyée par mail (copie à info@caniplus.ch).`)
           : fa.raison === 'doublon'
-            ? ' Aucune facture envoyée : ce membre est déjà dans le fichier.'
+            ? ''
             : fa.raison === 'numero_introuvable'
               ? ' Facture non envoyée, numéro introuvable : à faire à la main.'
               : ` Facture ${fa.numero || ''} non envoyée : à faire à la main.`;
-        message(`Adhésion de ${a.prenom} ${a.nom} validée, email envoyé.${fichier}${factureTxt}`, f.ok && fa.envoyee ? 'ok' : 'erreur');
+        message(`Adhésion de ${a.prenom} ${a.nom} validée, email envoyé.${fichier}${factureTxt}`, f.ok && (fa.envoyee || f.statut === 'doublon') ? 'ok' : 'erreur');
         chargerAdhesions();
       } catch (e) { dire(e.message, false); v.disabled = false; }
     });
