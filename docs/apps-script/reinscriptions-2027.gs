@@ -180,7 +180,7 @@ function doPost(e) {
 //     Wehrli » : un seul des prénoms suffit, avec le nom.
 // Les factures « Annulée » (G) ne comptent pas.
 function sansAccents(t) {
-  return String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 }
 function mots(t) {
   return sansAccents(t).split(/[^a-z0-9]+/).filter((m) => m && m !== 'et');
