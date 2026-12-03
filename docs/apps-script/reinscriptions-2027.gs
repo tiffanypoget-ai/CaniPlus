@@ -11,7 +11,13 @@
 //              écrire. L'admin l'appelle pour chaque demande en attente.
 //   - compte : note « Compte site créé le JJ.MM.AAAA » à la fin de la colonne K
 //              de la ligne du membre, sans toucher aux autres colonnes.
-// Ces deux actions envoient le jeton dans « jeton » (pas « token ») : une
+// Depuis le 03.12.2026, une troisième :
+//   - facture : les données d'une facture 2027 (numéro, nom, chiens, montant,
+//              statut, date, échéance, payée le) pour « Ma cotisation 2027 »
+//              dans caniplus.ch/espace. Recherche par numéro ou par email
+//              seulement (jamais par le nom : on ne montre pas la facture
+//              d'un homonyme). Lecture seule.
+// Ces actions envoient le jeton dans « jeton » (pas « token ») : une
 // ancienne version du script les refuse donc au lieu de les prendre pour un
 // ajout. Et l'ajout refuse maintenant aussi un membre reconnu par son nom.
 //
@@ -64,6 +70,10 @@ function doPost(e) {
     lock.waitLock(20000);
     const d = JSON.parse(e.postData.contents);
     const attendu = PropertiesService.getScriptProperties().getProperty('TOKEN');
+    if (d.action === 'facture') {
+      if (!attendu || d.jeton !== attendu) return json({ ok: false, error: 'jeton' });
+      return json(lireFacture(SpreadsheetApp.getActive(), d));
+    }
     if (d.action === 'check' || d.action === 'compte') {
       if (!attendu || d.jeton !== attendu) return json({ ok: false, error: 'jeton' });
       const ss0 = SpreadsheetApp.getActive();
@@ -274,6 +284,48 @@ function noterCompte(ss, r, d) {
   if (avant.indexOf(phrase) !== -1) return { ok: true, statut: 'deja_note', ligne: r.ligneMembre };
   cellule.setValue(avant ? avant + ' ' + phrase : phrase);
   return { ok: true, statut: 'note', ligne: r.ligneMembre };
+}
+
+// ─── Une facture 2027, pour l'espace membre ─────────────────────────────────
+// Numéro (s'il est connu par le site) ou email du compte. Les factures du
+// 23.11.2026 portent cette date et l'échéance du 31.12.2026 ; celles du site
+// ont leur date en J et « Échéance JJ.MM.AAAA » dans la remarque K.
+function lireFacture(ss, d) {
+  const email = String(d.email || '').replace(/\s+/g, '').toLowerCase();
+  const numero = String(d.numero || '').trim();
+  const reins = ss.getSheetByName(ONGLET_MEMBRES);
+  const paie = ss.getSheetByName(ONGLET_PAIEMENTS);
+  const lastP = Math.max(paie.getLastRow(), PREMIERE_LIGNE_FACTURES);
+  const lignes = paie.getRange(PREMIERE_LIGNE_FACTURES, 1, lastP - PREMIERE_LIGNE_FACTURES + 1, 7).getValues();
+  const mailDe = (r) => String(r[4]).replace(/^\s*mail\s*:\s*/i, '').replace(/\s+/g, '').toLowerCase();
+  const valide = (r) => /^C2027-\d+$/.test(String(r[0]).trim()) && String(r[6]).trim().toLowerCase().indexOf('annul') !== 0;
+  let r = null;
+  if (numero) {
+    const memes = lignes.filter((x) => valide(x) && String(x[0]).trim() === numero);
+    r = memes.length === 1 ? memes[0] : (memes.find((x) => email && mailDe(x) === email) || null);
+  }
+  if (!r && email) r = lignes.find((x) => valide(x) && mailDe(x) === email) || null;
+  if (!r) return { ok: true, facture: null };
+
+  const tz = 'Europe/Zurich';
+  const fmt = (v) => (v instanceof Date ? Utilities.formatDate(v, tz, 'dd.MM.yyyy') : String(v || '').trim());
+  // Ligne membre : même email en H, pour la date (J) et l'échéance (K).
+  const lastR = Math.max(reins.getLastRow(), PREMIERE_LIGNE_MEMBRES);
+  const membres = reins.getRange(PREMIERE_LIGNE_MEMBRES, 1, lastR - PREMIERE_LIGNE_MEMBRES + 1, 11).getValues();
+  const mail = mailDe(r);
+  const m = mail.indexOf('@') !== -1 ? membres.find((x) => String(x[7]).replace(/\s+/g, '').toLowerCase() === mail) : null;
+  const ech = m ? String(m[10]).match(/Échéance (\d{2}\.\d{2}\.\d{4})/) : null;
+  return {
+    ok: true,
+    facture: String(r[0]).trim(),
+    nom: String(r[1]).trim(),
+    chiens: String(r[2]).split(',').map((c) => c.trim()).filter(Boolean),
+    montant: montantNombre(r[3]),
+    payeLe: fmt(r[5]),
+    statut: String(r[6]).trim(),
+    date: ech && m ? fmt(m[9]) : '23.11.2026',
+    echeance: ech ? ech[1] : '31.12.2026',
+  };
 }
 
 // Range le PDF dans le dossier des factures, sous le même nom que les autres :

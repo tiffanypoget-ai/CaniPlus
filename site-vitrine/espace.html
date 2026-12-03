@@ -189,6 +189,19 @@
         <button type="button" class="espace-lien" id="btnDeconnexion">Me déconnecter</button>
       </div>
 
+      <!-- Ma cotisation : facture de cotisation 2027 du membre, statut et copie
+           PDF. Fonction ma-cotisation. Cachée si aucune facture. -->
+      <div class="espace-carte espace-cotisation" id="maCotisation" hidden>
+        <h2>Ma cotisation 2027</h2>
+        <p class="espace-abo-statut"><span class="espace-pastille" id="cotisStatut"></span></p>
+        <p id="cotisDetail"></p>
+        <p class="espace-aide" id="cotisAide"></p>
+        <p class="espace-erreur" id="cotisErreur" role="alert" hidden></p>
+        <div class="espace-actions">
+          <button type="button" class="btn btn-outline" id="btnCotisPdf">Télécharger ma facture (PDF)</button>
+        </div>
+      </div>
+
       <div class="espace-carte espace-abo" id="aboActif" hidden>
         <p class="espace-abo-statut"><span class="espace-pastille espace-pastille-ok">Premium actif</span></p>
         <p id="aboEcheance"></p>

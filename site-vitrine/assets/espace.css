@@ -78,6 +78,10 @@
 }
 .espace-pastille-ok { background: #ecfdf3; color: #14532d; }
 .espace-pastille-attente { background: var(--amber-soft); color: var(--amber); }
+.espace-pastille-retard { background: #fdecec; color: #8a1c1c; }
+.espace-cotisation { margin-bottom: 18px; }
+.espace-cotisation #cotisDetail { font-weight: 600; margin-bottom: 4px; }
+.espace-cotisation .espace-actions { margin-top: 12px; }
 
 .espace-confirmation {
   margin-top: 16px; padding: 16px; border-radius: var(--r-sm);

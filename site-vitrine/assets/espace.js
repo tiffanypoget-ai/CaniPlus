@@ -170,6 +170,7 @@ function afficherCompte() {
     $('aboFin').textContent = `Ton accès reste ouvert jusqu'au ${dateLongue(p.premium_until)}, puis l'abonnement s'arrête. Rien ne sera plus prélevé.`;
   }
   chargerAchats();
+  chargerCotisation();
 }
 
 // ── Mes achats ────────────────────────────────────────────────────────
@@ -228,6 +229,58 @@ async function chargerAchats() {
     // Pas bloquant : la carte reste cachée.
     achatsCharges = null;
     montrer('mesAchats', false);
+  }
+}
+
+// ── Ma cotisation 2027 ────────────────────────────────────────────────
+// La fonction ma-cotisation lit la facture du membre connecté dans le fichier
+// des réinscriptions (par le numéro retenu à la validation, sinon par
+// l'email du compte) et refait la copie PDF à la demande. La carte reste
+// cachée sans facture, ou si le fichier ne répond pas.
+let cotisChargee = null;
+const MOIS_COTIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+function dateTexte(jjmmaaaa) {
+  const m = String(jjmmaaaa || '').match(/^(\d{2})\.(\d{2})\.(\d{4})$/);
+  return m ? `${Number(m[1])}${m[1] === '01' ? 'er' : ''} ${MOIS_COTIS[Number(m[2]) - 1]} ${m[3]}` : String(jjmmaaaa || '');
+}
+async function chargerCotisation() {
+  if (!etat.user || cotisChargee === etat.user.id) return;
+  cotisChargee = etat.user.id;
+  try {
+    const { data, error } = await sb.functions.invoke('ma-cotisation', { body: {} });
+    if (error || !data || !data.facture) { montrer('maCotisation', false); if (error || (data && data.indisponible)) cotisChargee = null; return; }
+    const paye = data.statut === 'Payé';
+    const retard = data.statut === 'En retard';
+    const pastille = $('cotisStatut');
+    pastille.textContent = paye ? 'Payée' : retard ? 'En retard' : 'En attente de paiement';
+    pastille.className = `espace-pastille ${paye ? 'espace-pastille-ok' : retard ? 'espace-pastille-retard' : 'espace-pastille-attente'}`;
+    $('cotisDetail').textContent = `Facture ${data.facture} · ${Number(data.montant) || 0} CHF`;
+    $('cotisAide').textContent = paye
+      ? (data.payeLe ? `Paiement reçu le ${dateTexte(data.payeLe)}. Merci !` : 'Paiement reçu. Merci !')
+      : `À payer d'ici au ${dateTexte(data.echeance)}, avec le code QR de la facture.`;
+    montrer('maCotisation', true);
+  } catch (_e) {
+    cotisChargee = null;
+    montrer('maCotisation', false);
+  }
+}
+async function telechargerCotisation() {
+  const bouton = $('btnCotisPdf');
+  erreur('cotisErreur', '');
+  occupe(bouton, true, 'Préparation du PDF…');
+  try {
+    const { data, error } = await sb.functions.invoke('ma-cotisation', { body: { pdf: true } });
+    if (error || !data || !data.pdf) throw new Error('indisponible');
+    const octets = Uint8Array.from(atob(data.pdf), (c) => c.charCodeAt(0));
+    const url = URL.createObjectURL(new Blob([octets], { type: 'application/pdf' }));
+    const a = document.createElement('a');
+    a.href = url; a.download = data.nomFichier || `Facture ${data.facture}.pdf`;
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  } catch (_e) {
+    erreur('cotisErreur', 'Le PDF n\'a pas pu être préparé. Réessaie dans un moment ou écris à info@caniplus.ch.');
+  } finally {
+    occupe(bouton, false);
   }
 }
 
@@ -791,6 +844,7 @@ function brancher() {
   });
 
   $('btnAbonner').addEventListener('click', sAbonner);
+  $('btnCotisPdf').addEventListener('click', telechargerCotisation);
   $('btnResilier').addEventListener('click', () => {
     montrer('confirmResiliation', true);
     $('btnResilierAnnuler').focus();

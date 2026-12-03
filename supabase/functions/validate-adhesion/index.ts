@@ -317,7 +317,12 @@ serve(async (req) => {
       console.error('[validate-adhesion] check :', JSON.stringify(j).slice(0, 200));
       return ok({ verifie: false, erreur: j?.error ?? 'réponse inattendue' });
     }
-    return ok({ verifie: true, resultats: j.resultats });
+    // Contrôle depuis la base (clé serveur) : les 6 derniers caractères du
+    // déploiement Apps Script appelé, pour savoir lequel garder (03.12.2026).
+    const dep = lectureServeur
+      ? ((Deno.env.get('SHEETS_WEBHOOK_URL') ?? '').match(/\/s\/([^/]+)\/exec/)?.[1] ?? '').slice(-6)
+      : undefined;
+    return ok({ verifie: true, resultats: j.resultats, ...(dep !== undefined ? { deploiement: dep } : {}) });
   }
 
   // ---------------------------------------------------------------- DETAIL --
@@ -478,6 +483,21 @@ serve(async (req) => {
     }
     const dejaFacture = sansFacture || sheet?.statut === 'doublon';
 
+    // Numéro de la facture de ce compte, pour « Ma cotisation 2027 » dans
+    // l'espace (table cotisations, lue par ma-cotisation). Non bloquant.
+    let numero: string | null = sheet?.facture ?? null;
+    if (sansFacture) {
+      const r = await lireScript(Deno.env.get('SHEETS_WEBHOOK_URL') ?? '', Deno.env.get('SHEETS_WEBHOOK_TOKEN') ?? '', {
+        action: 'check', email: adhesion.email, nom: adhesion.nom, prenom: adhesion.prenom,
+      });
+      numero = r?.ok ? (r.facture ?? null) : null;
+    }
+    if (numero) {
+      const { error: cErr } = await supabase.from('cotisations')
+        .upsert({ user_id: userId, annee: 2027, facture: String(numero) }, { onConflict: 'user_id,annee' });
+      if (cErr) console.error('[validate-adhesion] cotisations :', cErr.message);
+    }
+
     // 7. E-mail de bienvenue avec le lien d'activation
     const emailResult = await sendBrevoEmail(
       { email: adhesion.email, name: fullName },
@@ -485,7 +505,7 @@ serve(async (req) => {
       emailValidationHtml(adhesion.prenom, actionLink, dejaFacture ? 'deja' : facture?.envoyee ? 'separee' : 'main'),
     );
 
-    return ok({ success: true, user_id: userId, email: emailResult, sans_facture: sansFacture, sheet, facture, compte });
+    return ok({ success: true, user_id: userId, email: emailResult, sans_facture: sansFacture, sheet, facture, compte, numero });
   }
 
   // ---------------------------------------------------------------- REFUSE --
