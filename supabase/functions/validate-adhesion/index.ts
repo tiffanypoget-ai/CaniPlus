@@ -275,12 +275,18 @@ serve(async (req) => {
     Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
   );
 
-  if (!(await isAdminAuthorized(req, supabase, body?.admin_password))) {
-    return fail('Accès refusé : connecte-toi avec un compte admin', 401);
-  }
-
   const action = body?.action;
   const payload = body?.payload ?? {};
+
+  // Lecture seule « get_facture_existante » : aussi avec la clé serveur
+  // (en-tête x-cle-serveur = CRON_SECRET), pour les contrôles faits depuis la
+  // base. Toute autre action exige un compte admin.
+  const cleServeur = req.headers.get('x-cle-serveur') ?? '';
+  const cron = Deno.env.get('CRON_SECRET') ?? '';
+  const lectureServeur = action === 'get_facture_existante' && !!cron && cleServeur === cron;
+  if (!lectureServeur && !(await isAdminAuthorized(req, supabase, body?.admin_password))) {
+    return fail('Accès refusé : connecte-toi avec un compte admin', 401);
+  }
 
   // ------------------------------------------------------------------ LIST --
   if (action === 'list') {
