@@ -47,14 +47,24 @@ serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   try {
     const supabase = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '');
-    const jwt = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
-    const { data: u } = await supabase.auth.getUser(jwt);
-    const user = u?.user;
+    const corps = await req.json().catch(() => ({}));
+    // Contrôle depuis la base (clé serveur, en-tête x-cle-serveur = CRON_SECRET) :
+    // l'email à consulter est donné dans le corps. Sinon, le compte connecté.
+    const cron = Deno.env.get('CRON_SECRET') ?? '';
+    const serveur = !!cron && (req.headers.get('x-cle-serveur') ?? '') === cron && typeof corps?.email === 'string';
+    let user: { id: string | null; email: string } | null = null;
+    if (serveur) {
+      user = { id: null, email: String(corps.email) };
+    } else {
+      const jwt = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
+      const { data: u } = await supabase.auth.getUser(jwt);
+      if (u?.user?.email) user = { id: u.user.id, email: u.user.email };
+    }
     if (!user?.email) return json({ error: 'Connecte-toi pour voir ta cotisation.' }, 401);
 
-    const corps = await req.json().catch(() => ({}));
-    const { data: c } = await supabase.from('cotisations').select('facture')
-      .eq('user_id', user.id).eq('annee', ANNEE).maybeSingle();
+    const { data: c } = user.id
+      ? await supabase.from('cotisations').select('facture').eq('user_id', user.id).eq('annee', ANNEE).maybeSingle()
+      : { data: null };
 
     const f = await lireScript(Deno.env.get('SHEETS_WEBHOOK_URL') ?? '', Deno.env.get('SHEETS_WEBHOOK_TOKEN') ?? '', {
       action: 'facture', numero: c?.facture ?? '', email: user.email,
