@@ -297,7 +297,7 @@ ${related.map(r => `      <li><a href="/blog/${escapeAttr(r.slug)}">${escapeHtml
         <li><a href="/">Accueil</a></li>
         <li><a href="/#approche">Approche</a></li>
         <li><a href="/#prestations">Prestations</a></li>
-        <li><a href="/#boutique">Boutique</a></li>
+        <li><a href="/pages/boutique">Boutique</a></li>
         <li><a href="/#apropos">À propos</a></li>
         <li><a href="/blog">Blog</a></li>
         <li><a href="/#evenements">Événements</a></li>
@@ -389,43 +389,70 @@ ${relatedHtml}
   </div>
 </section>
 
-<footer class="site-footer">
+<footer class="site-footer" id="contact">
   <div class="container">
-    <div>
-      <img src="/images/logo-caniplus.png" alt="CaniPlus" class="footer-logo" />
-      <p>CaniPlus, éducation canine bienveillante à Ballaigues (Vaud).</p>
+    <div class="footer-grid">
+      <div>
+        <div class="footer-logo">Cani<span>Plus</span></div>
+        <p class="footer-about">
+          Éducation canine bienveillante à Ballaigues, Canton de Vaud.
+          Accompagnement personnalisé pour tisser une relation harmonieuse
+          avec ton chien.
+        </p>
+        <ul class="footer-contact">
+          <li>Ballaigues, VD</li>
+          <li><a href="mailto:info@caniplus.ch">info@caniplus.ch</a></li>
+          <li><a href="https://wa.me/41791238939" rel="noopener">WhatsApp · 079 123 89 39</a></li>
+          <li><a href="tel:+41791238939">Appeler, si tu préfères</a></li>
+          <li><a href="https://www.instagram.com/caniplus_ch/" target="_blank" rel="noopener">Instagram @caniplus_ch</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3>Nos prestations</h3>
+        <ul>
+          <li><a href="/pages/cours-prive-comportement-chien">Cours privés</a></li>
+          <li><a href="/pages/cours-collectif-education-canine">Cours collectifs</a></li>
+          <li><a href="/pages/reeducation-chien-reactif">Rééducation</a></li>
+          <li><a href="/pages/cours-theorique-education-canine">Cours théoriques</a></li>
+          <li><a href="/pages/chien-peur-du-veterinaire">CaniVéto, peur du vétérinaire (partenariat)</a></li>
+          <li><a href="/pages/mantrailing-yverdon">Mantrailing (partenariat)</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3>Zones desservies</h3>
+        <ul>
+          <li><a href="/pages/educateur-canin-yverdon">Yverdon</a></li>
+          <li><a href="/pages/educateur-canin-vallorbe">Vallorbe</a></li>
+          <li><a href="/pages/educateur-canin-orbe">Orbe</a></li>
+          <li><a href="/pages/educateur-canin-la-sarraz">La Sarraz</a></li>
+          <li><a href="/pages/educateur-canin-lausanne">Lausanne</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3>Se former</h3>
+        <ul>
+          <li><a href="/pages/soirees-caniplus">Soirées CaniPlus (visio)</a></li>
+          <li><a href="/blog">Blog</a></li>
+          <li><a href="/pages/boutique">Boutique</a></li>
+          <li><a href="/#evenements">Événements</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3>Membres</h3>
+        <ul>
+          <li><a href="/adhesion">Devenir membre</a></li>
+          <li><a href="/espace">Mon espace</a></li>
+        </ul>
+      </div>
     </div>
-    <div>
-      <h4>Nos prestations</h4>
-      <ul>
-        <li><a href="/pages/cours-prive-comportement-chien">Cours privés</a></li>
-        <li><a href="/pages/cours-collectif-education-canine">Cours collectifs</a></li>
-        <li><a href="/pages/reeducation-chien-reactif">Rééducation</a></li>
-        <li><a href="/pages/cours-theorique-education-canine">Cours théoriques</a></li>
-        <li><a href="/pages/mantrailing-yverdon">Mantrailing (partenariat)</a></li>
-      </ul>
-    </div>
-    <div>
-      <h4>Zones desservies</h4>
-      <ul>
-        <li><a href="/pages/educateur-canin-yverdon">Yverdon</a></li>
-        <li><a href="/pages/educateur-canin-vallorbe">Vallorbe</a></li>
-        <li><a href="/pages/educateur-canin-orbe">Orbe</a></li>
-        <li><a href="/pages/educateur-canin-la-sarraz">La Sarraz</a></li>
-        <li><a href="/pages/educateur-canin-lausanne">Lausanne</a></li>
-      </ul>
-    </div>
-    <div>
-      <h4>Infos</h4>
-      <ul>
-        <li><a href="/">Accueil</a></li>
-        <li><a href="/blog">Blog</a></li>
-        <li><a href="/legal/mentions-legales">Mentions légales</a></li>
-        <li><a href="/legal/politique-confidentialite">Confidentialité</a></li>
-      </ul>
+    <div class="footer-bottom">
+      <span>© <span id="footer-year">2026</span> CaniPlus · Tiffany Cotting · Ballaigues, Canton de Vaud</span>
+      <span class="sep">·</span>
+      <a href="/legal/mentions-legales">Mentions légales</a>
+      <span class="sep">·</span>
+      <a href="/legal/politique-confidentialite">Confidentialité</a>
     </div>
   </div>
-  <div class="footer-bottom">© 2026 CaniPlus · Ballaigues · Vaud · Suisse</div>
 </footer>
 
 </body>
@@ -528,7 +555,7 @@ ${JSON.stringify({
         <li><a href="/">Accueil</a></li>
         <li><a href="/#approche">Approche</a></li>
         <li><a href="/#prestations">Prestations</a></li>
-        <li><a href="/#boutique">Boutique</a></li>
+        <li><a href="/pages/boutique">Boutique</a></li>
         <li><a href="/#apropos">À propos</a></li>
         <li><a href="/blog" aria-current="page">Blog</a></li>
         <li><a href="/#evenements">Événements</a></li>
@@ -626,43 +653,70 @@ ${JSON.stringify({
   </div>
 </section>
 
-<footer class="site-footer">
+<footer class="site-footer" id="contact">
   <div class="container">
-    <div>
-      <img src="/images/logo-caniplus.png" alt="CaniPlus" class="footer-logo" />
-      <p>CaniPlus, éducation canine bienveillante à Ballaigues (Vaud).</p>
+    <div class="footer-grid">
+      <div>
+        <div class="footer-logo">Cani<span>Plus</span></div>
+        <p class="footer-about">
+          Éducation canine bienveillante à Ballaigues, Canton de Vaud.
+          Accompagnement personnalisé pour tisser une relation harmonieuse
+          avec ton chien.
+        </p>
+        <ul class="footer-contact">
+          <li>Ballaigues, VD</li>
+          <li><a href="mailto:info@caniplus.ch">info@caniplus.ch</a></li>
+          <li><a href="https://wa.me/41791238939" rel="noopener">WhatsApp · 079 123 89 39</a></li>
+          <li><a href="tel:+41791238939">Appeler, si tu préfères</a></li>
+          <li><a href="https://www.instagram.com/caniplus_ch/" target="_blank" rel="noopener">Instagram @caniplus_ch</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3>Nos prestations</h3>
+        <ul>
+          <li><a href="/pages/cours-prive-comportement-chien">Cours privés</a></li>
+          <li><a href="/pages/cours-collectif-education-canine">Cours collectifs</a></li>
+          <li><a href="/pages/reeducation-chien-reactif">Rééducation</a></li>
+          <li><a href="/pages/cours-theorique-education-canine">Cours théoriques</a></li>
+          <li><a href="/pages/chien-peur-du-veterinaire">CaniVéto, peur du vétérinaire (partenariat)</a></li>
+          <li><a href="/pages/mantrailing-yverdon">Mantrailing (partenariat)</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3>Zones desservies</h3>
+        <ul>
+          <li><a href="/pages/educateur-canin-yverdon">Yverdon</a></li>
+          <li><a href="/pages/educateur-canin-vallorbe">Vallorbe</a></li>
+          <li><a href="/pages/educateur-canin-orbe">Orbe</a></li>
+          <li><a href="/pages/educateur-canin-la-sarraz">La Sarraz</a></li>
+          <li><a href="/pages/educateur-canin-lausanne">Lausanne</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3>Se former</h3>
+        <ul>
+          <li><a href="/pages/soirees-caniplus">Soirées CaniPlus (visio)</a></li>
+          <li><a href="/blog">Blog</a></li>
+          <li><a href="/pages/boutique">Boutique</a></li>
+          <li><a href="/#evenements">Événements</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3>Membres</h3>
+        <ul>
+          <li><a href="/adhesion">Devenir membre</a></li>
+          <li><a href="/espace">Mon espace</a></li>
+        </ul>
+      </div>
     </div>
-    <div>
-      <h4>Nos prestations</h4>
-      <ul>
-        <li><a href="/pages/cours-prive-comportement-chien">Cours privés</a></li>
-        <li><a href="/pages/cours-collectif-education-canine">Cours collectifs</a></li>
-        <li><a href="/pages/reeducation-chien-reactif">Rééducation</a></li>
-        <li><a href="/pages/cours-theorique-education-canine">Cours théoriques</a></li>
-        <li><a href="/pages/mantrailing-yverdon">Mantrailing (partenariat)</a></li>
-      </ul>
-    </div>
-    <div>
-      <h4>Zones desservies</h4>
-      <ul>
-        <li><a href="/pages/educateur-canin-yverdon">Yverdon</a></li>
-        <li><a href="/pages/educateur-canin-vallorbe">Vallorbe</a></li>
-        <li><a href="/pages/educateur-canin-orbe">Orbe</a></li>
-        <li><a href="/pages/educateur-canin-la-sarraz">La Sarraz</a></li>
-        <li><a href="/pages/educateur-canin-lausanne">Lausanne</a></li>
-      </ul>
-    </div>
-    <div>
-      <h4>Infos</h4>
-      <ul>
-        <li><a href="/">Accueil</a></li>
-        <li><a href="/blog">Blog</a></li>
-        <li><a href="/legal/mentions-legales">Mentions légales</a></li>
-        <li><a href="/legal/politique-confidentialite">Confidentialité</a></li>
-      </ul>
+    <div class="footer-bottom">
+      <span>© <span id="footer-year">2026</span> CaniPlus · Tiffany Cotting · Ballaigues, Canton de Vaud</span>
+      <span class="sep">·</span>
+      <a href="/legal/mentions-legales">Mentions légales</a>
+      <span class="sep">·</span>
+      <a href="/legal/politique-confidentialite">Confidentialité</a>
     </div>
   </div>
-  <div class="footer-bottom">© 2026 CaniPlus · Ballaigues · Vaud · Suisse</div>
 </footer>
 
 </body>
@@ -744,7 +798,7 @@ async function ghPutFile(
     message,
     content: toBase64Utf8(contentUtf8),
     branch: cfg.branch,
-    committer: { name: 'CaniPlus Bot', email: 'tiffany.poget@gmail.com' },
+    committer: { name: 'CaniPlus Bot', email: 'info@caniplus.ch' },
   };
   if (sha) body.sha = sha;
   const res = await ghFetch(url, {
@@ -870,6 +924,43 @@ async function updateSitemapForArticle(
   }
 }
 
+// ── En-tête et pied de page : les fragments communs du site ──────────────
+// Le site n'a pas d'include : chaque page porte son en-tête et son pied de
+// page, synchronisés depuis tools/fragments/ par tools/sync-fragments.py.
+// À chaque publication, on relit ces fragments sur GitHub (même branche) et
+// on les pose sur les pages générées. Avant le 30.12.2026, le générateur
+// gardait sa propre copie, restée bloquée sur le menu d'août : « Mon espace »
+// menait encore à l'ancienne app, et chaque article publié réintroduisait
+// l'écart. Les gabarits ci-dessus portent la copie du 30.12.2026, utilisée
+// telle quelle si GitHub ne répond pas.
+type Fragments = { header: string; footer: string };
+
+async function chargerFragments(cfg: GhConfig): Promise<Fragments | null> {
+  try {
+    const [h, f] = await Promise.all([
+      ghGetFile(cfg, 'tools/fragments/header.html'),
+      ghGetFile(cfg, 'tools/fragments/footer.html'),
+    ]);
+    if (h?.text.includes('<header') && f?.text.includes('<footer')) {
+      return { header: h.text.replace(/\n+$/, ''), footer: f.text.replace(/\n+$/, '') };
+    }
+    console.warn('[fragments] contenu inattendu, copie des gabarits gardée');
+  } catch (e) {
+    console.warn('[fragments] lecture impossible, copie des gabarits gardée :', (e as Error).message);
+  }
+  return null;
+}
+
+// Remplace l'en-tête (avec son script de menu) et le pied de page, comme
+// tools/sync-fragments.py. Le lien « Blog » du menu porte aria-current.
+function appliquerFragments(html: string, fr: Fragments | null): string {
+  if (!fr) return html;
+  const header = fr.header.replace('<li><a href="/blog">', '<li><a href="/blog" aria-current="page">');
+  return html
+    .replace(/<header\b[^>]*>[\s\S]*?<\/header>\s*(?:<script>\s*\/\/\s*Menu mobile\.[\s\S]*?<\/script>)?/, () => header)
+    .replace(/<footer\b[^>]*>[\s\S]*?<\/footer>/, () => fr.footer);
+}
+
 // ── Handler principal ─────────────────────────────────────────────────────
 
 // ─── Auth duale : JWT d'un compte admin (nouveau) OU mot de passe legacy ───
@@ -948,9 +1039,10 @@ serve(async (req) => {
       if (errAll) throw errAll;
       const published: Article[] = allPub ?? [];
 
-      // 3. Générer les HTML
-      const articleHtml = renderArticleHtml(article as Article, published);
-      const indexHtml   = renderIndexHtml(published);
+      // 3. Générer les HTML, avec l'en-tête et le pied de page communs du site
+      const fragments   = await chargerFragments(cfg);
+      const articleHtml = appliquerFragments(renderArticleHtml(article as Article, published), fragments);
+      const indexHtml   = appliquerFragments(renderIndexHtml(published), fragments);
 
       // 4. Push sur GitHub
       const articlePath = `${base}/blog/${article.slug}.html`;
@@ -1013,7 +1105,7 @@ serve(async (req) => {
               message: `blog: unpublish ${article.slug}`,
               sha,
               branch,
-              committer: { name: 'CaniPlus Bot', email: 'tiffany.poget@gmail.com' },
+              committer: { name: 'CaniPlus Bot', email: 'info@caniplus.ch' },
             }),
           },
           `DELETE ${path}`,
@@ -1028,7 +1120,7 @@ serve(async (req) => {
         .eq('published', true)
         .neq('id', article_id)
         .order('published_at', { ascending: false });
-      const indexHtml = renderIndexHtml((allPub ?? []) as Article[]);
+      const indexHtml = appliquerFragments(renderIndexHtml((allPub ?? []) as Article[]), await chargerFragments(cfg));
       await ghPutFile(cfg, `${base}/blog/index.html`, indexHtml, `blog: rebuild index after unpublish ${article.slug}`);
 
       // Retirer l'article du sitemap (n'échoue jamais l'unpublish)
@@ -1056,7 +1148,7 @@ serve(async (req) => {
         .eq('published', true)
         .order('published_at', { ascending: false });
       if (error) throw error;
-      const indexHtml = renderIndexHtml((allPub ?? []) as Article[]);
+      const indexHtml = appliquerFragments(renderIndexHtml((allPub ?? []) as Article[]), await chargerFragments(cfg));
       await ghPutFile(cfg, `${base}/blog/index.html`, indexHtml, 'blog: rebuild index');
       return ok({ success: true });
     }
