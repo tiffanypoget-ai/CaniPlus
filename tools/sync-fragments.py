@@ -39,6 +39,7 @@ def current_href(path):
     if rel == 'index.html':                       return '/'
     if rel.startswith('blog/'):                   return '/blog'
     if rel == 'pages/soirees-caniplus.html':      return '/pages/soirees-caniplus'
+    if rel == 'pages/boutique.html':              return '/pages/boutique'
     if rel == 'adhesion.html':                    return None   # pas dans le menu
     return None
 

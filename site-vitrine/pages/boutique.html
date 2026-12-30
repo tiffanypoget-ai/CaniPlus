@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="fr-CH">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+<title>Boutique : friandises, mastication et croquettes · CaniPlus</title>
+<meta name="description" content="Friandises, biscuits, mastication et croquettes pour chien à Ballaigues (VD). Compose ta commande et envoie-la sur WhatsApp, retrait au cours ou sur rendez-vous." />
+<meta name="robots" content="index, follow, max-image-preview:large" />
+<link rel="canonical" href="https://caniplus.ch/pages/boutique" />
+
+<meta property="og:type" content="website" />
+<meta property="og:locale" content="fr_CH" />
+<meta property="og:url" content="https://caniplus.ch/pages/boutique" />
+<meta property="og:title" content="Boutique CaniPlus : friandises, mastication et croquettes" />
+<meta property="og:description" content="Friandises, biscuits, mastication et croquettes pour chien à Ballaigues (VD). Compose ta commande et envoie-la sur WhatsApp, retrait au cours ou sur rendez-vous." />
+<meta property="og:image" content="https://caniplus.ch/images/og-image.jpg" />
+<meta property="og:site_name" content="CaniPlus" />
+<meta name="twitter:card" content="summary_large_image" />
+
+<link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32.png" />
+<link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16.png" />
+<link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon.png" />
+<meta name="theme-color" content="#2babe1" />
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    { "@type": "ListItem", "position": 1, "name": "Accueil", "item": "https://caniplus.ch/" },
+    { "@type": "ListItem", "position": 2, "name": "Boutique", "item": "https://caniplus.ch/pages/boutique" }
+  ]
+}
+</script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Playfair+Display:wght@500;600;700&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/assets/style.css" />
+<link rel="stylesheet" href="/assets/boutique.css" />
+</head>
+<body class="page-boutique">
+<a class="skip-link" href="#contenu">Aller au contenu</a>
+
+<header class="nav">
+  <div class="nav-inner">
+    <a href="/" class="logo-link" style="display:flex; align-items:center;">
+      <img src="/images/logo-caniplus.png" alt="CaniPlus" class="logo-img"
+           width="400" height="300" loading="eager" decoding="async"
+           onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='block';">
+      <span class="logo-fallback">Cani<span>Plus</span></span>
+    </a>
+    <nav id="mainNav" aria-label="Navigation principale">
+      <ul>
+        <li><a href="/">Accueil</a></li>
+        <li><a href="/#approche">Approche</a></li>
+        <li><a href="/#prestations">Prestations</a></li>
+        <li><a href="/pages/boutique" aria-current="page">Boutique</a></li>
+        <li><a href="/#apropos">À propos</a></li>
+        <li><a href="/blog">Blog</a></li>
+        <li><a href="/#evenements">Événements</a></li>
+        <li><a href="/#contact">Contact</a></li>
+      </ul>
+    </nav>
+    <a href="/espace" class="btn btn-primary">Mon espace</a>
+    <button class="menu-toggle" id="menuToggle" aria-label="Menu" aria-expanded="false" aria-controls="mainNav">
+      <span></span><span></span><span></span>
+    </button>
+  </div>
+</header>
+<script>
+  // Menu mobile. Ce script accompagne le bouton du fragment d'en-tete : il doit
+  // rester avec lui, sinon les pages internes affichent un bouton inerte.
+  (function () {
+    var toggle = document.getElementById('menuToggle');
+    var mainNav = document.getElementById('mainNav');
+    if (!toggle || !mainNav) return;
+    function close() {
+      toggle.classList.remove('open');
+      mainNav.classList.remove('open');
+      document.body.classList.remove('menu-open');
+      toggle.setAttribute('aria-expanded', 'false');
+    }
+    toggle.addEventListener('click', function () {
+      var open = !mainNav.classList.contains('open');
+      toggle.classList.toggle('open', open);
+      mainNav.classList.toggle('open', open);
+      document.body.classList.toggle('menu-open', open);
+      toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+    mainNav.querySelectorAll('a').forEach(function (a) { a.addEventListener('click', close); });
+    document.addEventListener('click', function (e) {
+      if (mainNav.classList.contains('open') && !mainNav.contains(e.target) && !toggle.contains(e.target)) close();
+    });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+    // Le focus suit la navigation par ancres (clavier et lecteur d'ecran)
+    document.addEventListener('click', function (e) {
+      var link = e.target.closest('a[href*="#"]');
+      if (!link) return;
+      var hash = link.getAttribute('href').split('#')[1];
+      if (!hash) return;
+      var target = document.getElementById(hash);
+      if (!target) return;
+      if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+      setTimeout(function () { target.focus({ preventScroll: true }); }, 0);
+    });
+  })();
+</script><nav class="breadcrumb" aria-label="Fil d'Ariane">
+  <ol>
+    <li><a href="/">Accueil</a></li>
+    <li>Boutique</li>
+  </ol>
+</nav>
+
+<section class="hero-local" id="contenu" tabindex="-1">
+  <div class="container">
+    <h1>Friandises, mastication et croquettes</h1>
+    <p class="lead">Choisis tes articles, puis envoie-moi ta commande sur WhatsApp. Tout est sur commande. Commande jusqu'au mercredi à 12 h et viens chercher tes articles dès le jeudi. Après, c'est pour le jeudi de la semaine suivante.</p>
+  </div>
+</section>
+
+<main class="b-zone">
+  <div>
+    <div class="b-outils">
+      <div class="b-cats" role="group" aria-label="Catégories">
+        <button type="button" data-cat="tout" aria-pressed="true">Tout</button>
+        <button type="button" data-cat="friandises" aria-pressed="false">Friandises</button>
+        <button type="button" data-cat="biscuits" aria-pressed="false">Biscuits et anniversaire</button>
+        <button type="button" data-cat="mastication" aria-pressed="false">Mastication</button>
+        <button type="button" data-cat="croquettes" aria-pressed="false">Croquettes</button>
+      </div>
+      <div class="b-filtres">
+        <input type="search" id="b-cherche" placeholder="Chercher : saumon, agneau, puppy" aria-label="Chercher un article" autocomplete="off">
+        <select id="b-age" aria-label="Âge du chien" hidden>
+          <option value="">Tous les âges</option>
+          <option value="chiot">Chiot et jeune chien</option>
+          <option value="adulte">Adulte</option>
+          <option value="senior">Senior et light</option>
+        </select>
+        <label class="b-coche" id="b-sc-bloc" hidden><input type="checkbox" id="b-sc"> Sans céréales</label>
+        <span class="b-compte" id="b-compte" aria-live="polite"></span>
+      </div>
+    </div>
+    <ul class="b-grille" id="b-grille"></ul>
+    <noscript><p>Cette page a besoin de JavaScript. Tu peux aussi m'écrire ta commande sur <a href="https://wa.me/41791238939">WhatsApp au 079 123 89 39</a>.</p></noscript>
+  </div>
+
+  <aside class="b-panier" id="b-panier" aria-labelledby="b-titre">
+    <button type="button" class="b-fermer" id="b-fermer">Fermer</button>
+    <h2 id="b-titre">Ta commande</h2>
+    <p id="b-rien">Elle est vide pour l'instant. Ajoute un article pour commencer.</p>
+    <div id="b-plein" hidden>
+      <ul class="b-lignes" id="b-lignes"></ul>
+      <p class="b-total"><span>Total</span><strong id="b-total"></strong></p>
+      <label class="b-champ">Ton nom
+        <input type="text" id="b-nom" autocomplete="name" aria-describedby="b-erreur">
+      </label>
+      <label class="b-champ">Ton numéro WhatsApp
+        <input type="tel" id="b-tel" autocomplete="tel" placeholder="079 123 45 67" aria-describedby="b-erreur">
+      </label>
+      <fieldset>
+        <legend>Où viens-tu la chercher ?</legend>
+        <label><input type="radio" name="b-retrait" value="à mon prochain cours" checked> À mon prochain cours</label>
+        <label><input type="radio" name="b-retrait" value="à Ballaigues, sur rendez-vous"> À Ballaigues, sur rendez-vous</label>
+      </fieldset>
+      <label class="b-champ">Une remarque ? (facultatif)
+        <textarea id="b-remarque" placeholder="Allergie, date souhaitée"></textarea>
+      </label>
+      <p class="b-delai" id="b-delai"></p>
+      <p class="b-erreur" id="b-erreur" role="alert"></p>
+      <a class="b-envoi" id="b-envoi" href="https://wa.me/41791238939" target="_blank" rel="noopener">Envoyer sur WhatsApp</a>
+      <div class="b-liens">
+        <button type="button" class="b-copier" id="b-copier">Copier la commande</button>
+        <button type="button" class="b-effacer" id="b-effacer">Tout effacer</button>
+      </div>
+      <p class="b-note">WhatsApp s'ouvre avec ton message déjà écrit, il te reste à appuyer sur envoyer. Je te réponds sur WhatsApp pour confirmer, puis quand ta commande est prête. Tu paies par Twint après ma confirmation. Ta commande reste sur ton appareil, le site n'enregistre rien.</p>
+    </div>
+    <p class="visually-hidden" id="b-annonce" aria-live="polite"></p>
+  </aside>
+</main>
+<button type="button" class="b-barre" id="b-barre"></button>
+
+<section class="b-etapes">
+  <h2>Comment ça se passe</h2>
+  <ol>
+    <li><strong>Tu envoies ta commande</strong> sur WhatsApp depuis cette page.</li>
+    <li><strong>Je te confirme</strong> la commande sur WhatsApp, avec le total et la date.</li>
+    <li><strong>Tu paies par Twint</strong>, et ta commande est validée.</li>
+    <li><strong>Je t'écris quand elle est prête.</strong> Je passe ma commande groupée le mercredi : ce qui arrive avant 12 h ce jour-là est prêt dès le jeudi, sauf vacances du fournisseur. Pour la mastication, je te donne la date.</li>
+    <li><strong>Tu viens la chercher</strong> à ton prochain cours, ou à Ballaigues sur rendez-vous.</li>
+  </ol>
+  <p>Tu cherches mes guides en PDF ? <a href="/#boutique">Ils sont sur la page d'accueil</a>.</p>
+</section>
+
+<footer class="site-footer" id="contact">
+  <div class="container">
+    <div class="footer-grid">
+      <div>
+        <div class="footer-logo">Cani<span>Plus</span></div>
+        <p class="footer-about">
+          Éducation canine bienveillante à Ballaigues, Canton de Vaud.
+          Accompagnement personnalisé pour tisser une relation harmonieuse
+          avec ton chien.
+        </p>
+        <ul class="footer-contact">
+          <li>Ballaigues, VD</li>
+          <li><a href="mailto:info@caniplus.ch">info@caniplus.ch</a></li>
+          <li><a href="https://wa.me/41791238939" rel="noopener">WhatsApp · 079 123 89 39</a></li>
+          <li><a href="tel:+41791238939">Appeler, si tu préfères</a></li>
+          <li><a href="https://www.instagram.com/caniplus_ch/" target="_blank" rel="noopener">Instagram @caniplus_ch</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3>Nos prestations</h3>
+        <ul>
+          <li><a href="/pages/cours-prive-comportement-chien">Cours privés</a></li>
+          <li><a href="/pages/cours-collectif-education-canine">Cours collectifs</a></li>
+          <li><a href="/pages/reeducation-chien-reactif">Rééducation</a></li>
+          <li><a href="/pages/cours-theorique-education-canine">Cours théoriques</a></li>
+          <li><a href="/pages/chien-peur-du-veterinaire">CaniVéto, peur du vétérinaire (partenariat)</a></li>
+          <li><a href="/pages/mantrailing-yverdon">Mantrailing (partenariat)</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3>Zones desservies</h3>
+        <ul>
+          <li><a href="/pages/educateur-canin-yverdon">Yverdon</a></li>
+          <li><a href="/pages/educateur-canin-vallorbe">Vallorbe</a></li>
+          <li><a href="/pages/educateur-canin-orbe">Orbe</a></li>
+          <li><a href="/pages/educateur-canin-la-sarraz">La Sarraz</a></li>
+          <li><a href="/pages/educateur-canin-lausanne">Lausanne</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3>Se former</h3>
+        <ul>
+          <li><a href="/pages/soirees-caniplus">Soirées CaniPlus (visio)</a></li>
+          <li><a href="/blog">Blog</a></li>
+          <li><a href="/pages/boutique">Boutique</a></li>
+          <li><a href="/#evenements">Événements</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3>Membres</h3>
+        <ul>
+          <li><a href="/adhesion">Devenir membre</a></li>
+          <li><a href="/espace">Mon espace</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© <span id="footer-year">2026</span> CaniPlus · Tiffany Cotting · Ballaigues, Canton de Vaud</span>
+      <span class="sep">·</span>
+      <a href="/legal/mentions-legales">Mentions légales</a>
+      <span class="sep">·</span>
+      <a href="/legal/politique-confidentialite">Confidentialité</a>
+    </div>
+  </div>
+</footer>
+<script src="/assets/boutique.js" defer></script>
+</body>
+</html>

@@ -41,6 +41,14 @@
     <priority>0.8</priority>
   </url>
 
+  <!-- Boutique : friandises, mastication, croquettes (commande WhatsApp) -->
+  <url>
+    <loc>https://caniplus.ch/pages/boutique</loc>
+    <lastmod>2026-12-30</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+
   <!-- Ateliers en visio -->
   <url>
     <loc>https://caniplus.ch/pages/soirees-caniplus</loc>
